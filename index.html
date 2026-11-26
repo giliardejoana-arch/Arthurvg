@@ -146,7 +146,7 @@
       font-size: 16px;
       color: #fff;
       text-shadow: 0 2px 6px rgba(0,0,0,0.6);
-      max-width: 45vw;
+      max-width: 42vw;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -170,7 +170,7 @@
       color: var(--text);
       border: 1.5px solid rgba(255,255,255,0.2);
       border-radius: 14px;
-      padding: 9px 11px;
+      padding: 9px 10px;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
@@ -196,6 +196,12 @@
       background: var(--accent-kid);
       color: #0f172a;
       border-color: var(--accent-kid);
+    }
+
+    button.listening {
+      background: var(--success);
+      color: #052e16;
+      border-color: var(--success);
     }
 
     button.locked-btn {
@@ -260,7 +266,7 @@
       border-radius: 22px 22px 0 0;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
       transition: transform 0.25s ease;
     }
 
@@ -290,19 +296,19 @@
     .controls-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      gap: 7px;
     }
 
     .controls-grid button {
       flex-direction: column;
-      padding: 10px 4px;
-      font-size: 12px;
+      padding: 9px 3px;
+      font-size: 11px;
       gap: 4px;
       border-radius: 14px;
     }
 
     .controls-grid .emoji {
-      font-size: 20px;
+      font-size: 19px;
       line-height: 1.1;
     }
 
@@ -388,13 +394,13 @@
       width: 100%;
     }
 
-    /* Modal de Escolha de Imagem */
+    /* Modal de Escolha e Pesquisa por Voz de Desenhos de Fundo Branco */
     #image-modal {
       display: none;
       position: fixed;
       inset: 0;
       z-index: 30;
-      background: rgba(0,0,0,0.82);
+      background: rgba(0,0,0,0.84);
       align-items: center;
       justify-content: center;
       padding: 16px;
@@ -405,16 +411,51 @@
       border: 1.5px solid rgba(255,255,255,0.18);
       border-radius: 20px;
       width: 100%;
-      max-width: 400px;
+      max-width: 410px;
       padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
     }
 
     .modal-card h3 {
       font-size: 18px;
       color: #fff;
+    }
+
+    .voice-search-box {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 14px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .voice-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .voice-row input {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: #fff;
+      font-size: 13px;
+      user-select: text;
+      -webkit-user-select: text;
+      touch-action: manipulation;
+    }
+
+    .search-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
     }
 
     .url-group {
@@ -427,7 +468,7 @@
       background: #0f172a;
       border: 1px solid rgba(255,255,255,0.2);
       border-radius: 10px;
-      padding: 9px 10px;
+      padding: 8px 10px;
       color: #fff;
       font-size: 13px;
       user-select: text;
@@ -480,7 +521,7 @@
       pointer-events: none;
       transition: opacity 0.25s ease;
       text-align: center;
-      max-width: 88vw;
+      max-width: 90vw;
     }
   </style>
 </head>
@@ -507,6 +548,9 @@
   <!-- Canvas de Guia / Marcação na Tela -->
   <canvas id="guide-canvas"></canvas>
 
+  <!-- Áudio opcional de voz realista de IA (se você adicionar arquivos .mp3 na pasta do app) -->
+  <audio id="ai-voice-player" preload="none"></audio>
+
   <!-- Barra Superior -->
   <div id="top-bar">
     <div class="app-brand" id="brand-greeting" onclick="openWelcomeModal()">
@@ -514,7 +558,7 @@
       <span id="brand-label">Arthur</span>
     </div>
     <div class="top-actions">
-      <button id="btn-speak" title="Ouvir saudação">🔊</button>
+      <button id="btn-mic-ask" title="Falar o que quer desenhar">🎤</button>
       <button id="btn-open-modal">🖼️ Desenho</button>
       <button id="btn-lock">🔓 Mexer</button>
       <button id="btn-flash">🔦</button>
@@ -556,6 +600,10 @@
     </div>
 
     <div class="controls-grid">
+      <button id="btn-cheer">
+        <span class="emoji">📣</span>
+        <span>Incentivar</span>
+      </button>
       <button id="btn-mark">
         <span class="emoji">✏️</span>
         <span>Marcar</span>
@@ -567,10 +615,6 @@
       <button id="btn-blend">
         <span class="emoji">✨</span>
         <span>Sem Fundo</span>
-      </button>
-      <button id="btn-clear-marks">
-        <span class="emoji">🧹</span>
-        <span>Limpar</span>
       </button>
     </div>
   </div>
@@ -594,7 +638,7 @@
     </div>
   </div>
 
-  <!-- Modal para Escolher Desenho -->
+  <!-- Modal para Escolher e Pesquisar Desenhos de Fundo Branco -->
   <div id="image-modal">
     <div class="modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -602,13 +646,32 @@
         <button onclick="closeModal()" style="padding:5px 10px;">✕</button>
       </div>
 
-      <label style="background:#facc15; color:#0f172a; padding:12px; border-radius:12px; text-align:center; font-weight:800; cursor:pointer; font-size:14px;">
+      <!-- Busca por Voz ou Texto focada em desenho de fundo branco -->
+      <div class="voice-search-box">
+        <div style="font-size:12px; font-weight:800; color:#7dd3fc;">
+          🎤 Fale o nome do desenho (ex: "dinossauro", "carro", "borboleta")
+        </div>
+        <div class="voice-row">
+          <input type="text" id="spoken-topic-input" placeholder="O que você quer desenhar?" />
+          <button type="button" id="btn-voice-search" onclick="startVoiceDrawingSearch()">🎤 Falar</button>
+        </div>
+        <div class="search-actions-row">
+          <button type="button" onclick="openWhiteBgSearch('google')" style="background:#0284c7; border-color:#38bdf8;">
+            🔍 Buscar Imagens
+          </button>
+          <button type="button" onclick="openWhiteBgSearch('bing')">
+            🖼️ Buscar Fundo Branco
+          </button>
+        </div>
+      </div>
+
+      <label style="background:#facc15; color:#0f172a; padding:11px; border-radius:12px; text-align:center; font-weight:800; cursor:pointer; font-size:14px;">
         📱 Pegar da Galeria
         <input type="file" id="file-input" accept="image/*" style="display:none;" />
       </label>
 
       <div>
-        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Ou colar link da internet:</div>
+        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Ou colar link da imagem escolhida:</div>
         <div class="url-group">
           <input type="url" id="url-input" placeholder="https://exemplo.com/desenho.png" />
           <button onclick="loadFromUrl()">Abrir</button>
@@ -616,7 +679,7 @@
       </div>
 
       <div>
-        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Desenhos para testar:</div>
+        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Desenhos prontos (fundo branco):</div>
         <div class="samples-grid">
           <div class="sample-item" onclick="loadSample('star')">
             <svg viewBox="0 0 100 100"><polygon points="50,10 61,38 91,38 67,56 76,85 50,67 24,85 33,56 9,38 39,38" fill="none" stroke="#000" stroke-width="3.5"/></svg>
@@ -669,33 +732,63 @@
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => {
         toast.style.opacity = '0';
-      }, 2800);
+      }, 3000);
     }
 
     // =========================================================================
-    // VOZ INFANTIL SUAVE (SEM TOM ROBÓTICO DURO) + NOME DA CRIANÇA
+    // FALA AMIGÁVEL + INCENTIVO + RECONHECIMENTO DE VOZ DA CRIANÇA
     // =========================================================================
     const NAME_STORAGE_KEY = 'arthur_child_name_v1';
-    let cachedKidVoice = null;
+    const aiAudioPlayer = document.getElementById('ai-voice-player');
+    let cachedSoftVoice = null;
 
-    function pickChildFriendlyVoice() {
+    // Se você colocar arquivos de áudio realista de IA na pasta do app (ex.: saudacao.mp3, incentivo1.mp3, incentivo2.mp3),
+    // eles tocam automaticamente antes da fala complementar.
+    const customAiAudioFiles = {
+      greeting: './saudacao.mp3',
+      cheers: ['./incentivo1.mp3', './incentivo2.mp3']
+    };
+
+    function pickBestVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
       const ptVoices = voices.filter(v => /pt/i.test(v.lang));
       if (!ptVoices.length) return null;
-
-      // Prioriza vozes femininas/suaves em pt-BR (costumam soar mais doces e próximas de voz infantil com pitch alto)
-      const preferred = ptVoices.find(v =>
-        /luciana|camila|vitoria|vitória|francisca|leticia|letícia|maria|google português do brasil|natural/i.test(v.name)
-      );
-      return preferred || ptVoices[0];
+      return ptVoices.find(v => /natural|neural|francisca|camila|luciana|vitoria|vitória/i.test(v.name)) || ptVoices[0];
     }
 
     if ('speechSynthesis' in window) {
       window.speechSynthesis.onvoiceschanged = () => {
-        cachedKidVoice = pickChildFriendlyVoice();
+        cachedSoftVoice = pickBestVoice();
       };
-      cachedKidVoice = pickChildFriendlyVoice();
+      cachedSoftVoice = pickBestVoice();
+    }
+
+    function speakTextFallback(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'pt-BR';
+        const v = cachedSoftVoice || pickBestVoice();
+        if (v) utter.voice = v;
+        utter.pitch = 1.15;
+        utter.rate = 1.02;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function playCustomOrSpeak(audioPath, fallbackText) {
+      showToast(`💬 ${fallbackText}`);
+      if (!audioPath) {
+        speakTextFallback(fallbackText);
+        return;
+      }
+      aiAudioPlayer.src = audioPath;
+      aiAudioPlayer.play().catch(() => {
+        // Se o arquivo .mp3 ainda não foi colocado no repositório, usa a fala do aparelho
+        speakTextFallback(fallbackText);
+      });
     }
 
     function speakKidGreeting(name) {
@@ -703,32 +796,24 @@
       const phrase = cleanName
         ? `Olá, ${cleanName}! Vamos desenhar hoje o quê?`
         : 'Olá! Vamos desenhar hoje o quê?';
+      playCustomOrSpeak(customAiAudioFiles.greeting, phrase);
+    }
 
-      showToast(`🎉 ${phrase}`);
-
-      if (!('speechSynthesis' in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(phrase);
-        utter.lang = 'pt-BR';
-        const voice = cachedKidVoice || pickChildFriendlyVoice();
-        if (voice) utter.voice = voice;
-
-        // Ajuste leve de tom e ritmo para parecer criança animada sem estourar ou soar robótico
-        utter.pitch = 1.32;
-        utter.rate = 1.04;
-        utter.volume = 1;
-
-        window.speechSynthesis.speak(utter);
-      } catch (e) {
-        // Falha silenciosa caso o navegador bloqueie áudio automático
-      }
+    function speakEncouragement() {
+      const name = (localStorage.getItem(NAME_STORAGE_KEY) || '').trim();
+      const encouragements = [
+        name ? `Muito bem, ${name}! Você está indo bem, vamos lá!` : 'Muito bem! Você está indo bem, vamos lá!',
+        name ? `Que traço legal, ${name}! Continua assim, tá ficando show!` : 'Que traço legal! Continua assim, tá ficando show!',
+        name ? `Mandou muito bem, ${name}! Vai devagar e capricha no desenho!` : 'Mandou muito bem! Vai devagar e capricha no desenho!'
+      ];
+      const idx = Math.floor(Math.random() * encouragements.length);
+      const mp3 = customAiAudioFiles.cheers[idx % customAiAudioFiles.cheers.length];
+      playCustomOrSpeak(mp3, encouragements[idx]);
     }
 
     function applyChildNameToUI(name) {
-      const label = document.getElementById('brand-label');
       const clean = (name || '').trim();
-      label.textContent = clean ? `Arthur • ${clean}` : 'Arthur';
+      document.getElementById('brand-label').textContent = clean ? `Arthur • ${clean}` : 'Arthur';
     }
 
     function openWelcomeModal() {
@@ -740,8 +825,7 @@
     }
 
     function saveChildNameAndGreet() {
-      const input = document.getElementById('child-name-input');
-      const name = input.value.trim();
+      const name = document.getElementById('child-name-input').value.trim();
       if (name) {
         localStorage.setItem(NAME_STORAGE_KEY, name);
       }
@@ -757,13 +841,79 @@
       }
     });
 
-    document.getElementById('btn-speak').addEventListener('click', () => {
-      const saved = localStorage.getItem(NAME_STORAGE_KEY) || '';
-      if (!saved) {
-        openWelcomeModal();
-      } else {
-        speakKidGreeting(saved);
+    document.getElementById('btn-cheer').addEventListener('click', speakEncouragement);
+
+    // Reconhecimento de voz para a criança falar o que quer desenhar
+    function listenForDrawingIdea(onResult) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('Digite o nome do desenho no campo de busca!');
+        return;
       }
+      const rec = new SpeechRecognition();
+      rec.lang = 'pt-BR';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+
+      const micBtn = document.getElementById('btn-voice-search');
+      const topMicBtn = document.getElementById('btn-mic-ask');
+      micBtn.classList.add('listening');
+      topMicBtn.classList.add('listening');
+      showToast('🎤 Pode falar o que você quer desenhar...');
+
+      rec.onresult = (event) => {
+        const spoken = event.results[0][0].transcript.trim();
+        onResult(spoken);
+      };
+
+      rec.onerror = () => {
+        showToast('Não consegui ouvir direito. Tente falar de novo!');
+      };
+
+      rec.onend = () => {
+        micBtn.classList.remove('listening');
+        topMicBtn.classList.remove('listening');
+      };
+
+      try {
+        rec.start();
+      } catch (e) {
+        micBtn.classList.remove('listening');
+        topMicBtn.classList.remove('listening');
+      }
+    }
+
+    function buildWhiteBgQuery(topic) {
+      const clean = (topic || '').trim();
+      if (!clean) return 'desenho para colorir fundo branco';
+      // Evita duplicar palavras caso a criança já diga "desenho de..."
+      const normalized = clean.replace(/^desenho\s+(de\s+|do\s+|da\s+)?/i, '').trim() || clean;
+      return `desenho contorno fundo branco ${normalized}`;
+    }
+
+    function openWhiteBgSearch(engine) {
+      const topicInput = document.getElementById('spoken-topic-input');
+      const query = buildWhiteBgQuery(topicInput.value);
+      const encoded = encodeURIComponent(query);
+      const url = engine === 'bing'
+        ? `https://www.bing.com/images/search?q=${encoded}&qft=+filterui:imagesize-medium+filterui:photo-clipart`
+        : `https://www.google.com/search?tbm=isch&q=${encoded}`;
+      showToast(`Abrindo busca de fundo branco: "${query}"`);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function startVoiceDrawingSearch() {
+      listenForDrawingIdea((spoken) => {
+        const input = document.getElementById('spoken-topic-input');
+        input.value = spoken;
+        showToast(`Você falou: "${spoken}"! Buscando desenhos de fundo branco...`);
+        openWhiteBgSearch('google');
+      });
+    }
+
+    document.getElementById('btn-mic-ask').addEventListener('click', () => {
+      document.getElementById('image-modal').style.display = 'flex';
+      startVoiceDrawingSearch();
     });
 
     // Câmera Traseira
@@ -905,11 +1055,6 @@
       isDrawingGuide = false;
     });
 
-    document.getElementById('btn-clear-marks').addEventListener('click', () => {
-      gCtx.clearRect(0, 0, guideCanvas.width, guideCanvas.height);
-      showToast('Marcas limpas!');
-    });
-
     // Salvar e Voltar Ponto
     document.getElementById('btn-anchor').addEventListener('click', () => {
       if (!window._hasSavedSpot) {
@@ -1007,7 +1152,6 @@
       const savedName = localStorage.getItem(NAME_STORAGE_KEY) || '';
       applyChildNameToUI(savedName);
       if (savedName) {
-        // Se já tiver nome salvo, cumprimenta ao abrir (e permite trocar tocando no nome lá em cima)
         setTimeout(() => speakKidGreeting(savedName), 400);
       } else {
         openWelcomeModal();
