@@ -14,11 +14,11 @@
   <style>
     :root {
       --bg-dark: #0f172a;
-      --panel-bg: rgba(15, 23, 42, 0.9);
+      --panel-bg: rgba(15, 23, 42, 0.92);
       --accent: #38bdf8;
+      --accent-kid: #facc15;
       --danger: #ef4444;
       --success: #22c55e;
-      --warning: #f59e0b;
       --text: #f8fafc;
     }
 
@@ -64,20 +64,14 @@
       width: 90%;
       height: 85%;
       background: #ffffff;
-      border-radius: 12px;
+      border-radius: 16px;
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-      position: relative;
       align-items: center;
       justify-content: center;
-      color: #94a3b8;
-      font-size: 14px;
+      color: #64748b;
+      font-size: 15px;
       text-align: center;
       padding: 20px;
-    }
-
-    /* Canvas oculto para visão computacional */
-    #tracker-canvas {
-      display: none;
     }
 
     /* Camada do Desenho */
@@ -103,10 +97,9 @@
     }
 
     #drawing-img {
-      max-width: 80vw;
+      max-width: 82vw;
       max-height: 70vh;
       opacity: 0.55;
-      transition: filter 0.2s ease;
       pointer-events: none;
       display: block;
     }
@@ -115,37 +108,19 @@
       mix-blend-mode: multiply;
     }
 
-    /* Indicador Visual de Rastreamento na Folha */
-    #tracking-hud {
-      display: none;
+    /* Canvas Interativo para Marcações na Tela */
+    #guide-canvas {
       position: fixed;
-      top: 58px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 12;
-      background: rgba(5, 46, 22, 0.88);
-      border: 1px solid var(--success);
-      color: #86efac;
-      padding: 5px 12px;
-      border-radius: 20px;
-      font-size: 11px;
-      font-weight: 700;
-      align-items: center;
-      gap: 6px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      pointer-events: none;
     }
 
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      background: var(--success);
-      border-radius: 50%;
-      animation: pulse 1.2s infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.75); }
+    #guide-canvas.drawing-mode {
+      pointer-events: auto;
+      cursor: crosshair;
     }
 
     /* Barra Superior */
@@ -167,16 +142,21 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      font-weight: 700;
+      font-weight: 800;
       font-size: 16px;
       color: #fff;
-      text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+      text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      max-width: 45vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .app-brand img {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      flex-shrink: 0;
     }
 
     .top-actions {
@@ -188,11 +168,11 @@
     button {
       background: var(--panel-bg);
       color: var(--text);
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 12px;
-      font-weight: 600;
+      border: 1.5px solid rgba(255,255,255,0.2);
+      border-radius: 14px;
+      padding: 9px 11px;
+      font-size: 13px;
+      font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -203,7 +183,7 @@
     }
 
     button:active {
-      transform: scale(0.96);
+      transform: scale(0.95);
     }
 
     button.active {
@@ -212,10 +192,10 @@
       border-color: var(--accent);
     }
 
-    button.tracking-active {
-      background: var(--success);
-      color: #052e16;
-      border-color: var(--success);
+    button.kid-active {
+      background: var(--accent-kid);
+      color: #0f172a;
+      border-color: var(--accent-kid);
     }
 
     button.locked-btn {
@@ -228,13 +208,13 @@
     #install-banner {
       display: none;
       position: fixed;
-      top: 60px;
+      top: 64px;
       left: 12px;
       right: 12px;
       z-index: 25;
       background: linear-gradient(135deg, #1e293b, #0f172a);
-      border: 1px solid var(--accent);
-      border-radius: 14px;
+      border: 2px solid var(--accent);
+      border-radius: 16px;
       padding: 12px 14px;
       box-shadow: 0 10px 25px rgba(0,0,0,0.65);
       align-items: center;
@@ -250,18 +230,18 @@
     }
 
     #install-banner .info img {
-      width: 38px;
-      height: 38px;
-      border-radius: 8px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
     }
 
     #btn-install-now {
       background: var(--success);
       color: #052e16;
       border: none;
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-weight: 800;
       white-space: nowrap;
     }
 
@@ -275,69 +255,137 @@
       background: var(--panel-bg);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border-top: 1px solid rgba(255,255,255,0.12);
-      padding: 12px 14px 18px;
-      border-radius: 18px 18px 0 0;
+      border-top: 1.5px solid rgba(255,255,255,0.14);
+      padding: 12px 14px 20px;
+      border-radius: 22px 22px 0 0;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
       transition: transform 0.25s ease;
     }
 
     #bottom-panel.minimized {
-      transform: translateY(calc(100% - 42px));
+      transform: translateY(calc(100% - 44px));
     }
 
     .slider-row {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 12px;
+      font-size: 14px;
+      font-weight: 700;
     }
 
     .slider-row label {
-      min-width: 68px;
-      font-weight: 600;
+      min-width: 92px;
     }
 
     input[type="range"] {
       flex: 1;
-      accent-color: var(--accent);
-      height: 6px;
+      accent-color: var(--accent-kid);
+      height: 10px;
+      border-radius: 999px;
     }
 
     .controls-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      gap: 8px;
     }
 
     .controls-grid button {
       flex-direction: column;
-      padding: 7px 3px;
-      font-size: 11px;
-      gap: 3px;
+      padding: 10px 4px;
+      font-size: 12px;
+      gap: 4px;
+      border-radius: 14px;
     }
 
-    /* Micro-ajuste de Âncora */
-    #nudge-pad {
+    .controls-grid .emoji {
+      font-size: 20px;
+      line-height: 1.1;
+    }
+
+    /* Modal de Boas-Vindas (Nome da Criança) */
+    #welcome-modal {
       display: none;
       position: fixed;
-      right: 14px;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 15;
-      background: var(--panel-bg);
-      padding: 8px;
-      border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.15);
-      grid-template-columns: repeat(3, 36px);
-      gap: 4px;
+      inset: 0;
+      z-index: 35;
+      background: rgba(2, 6, 23, 0.86);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
     }
 
-    #nudge-pad button {
-      padding: 6px;
+    .welcome-card {
+      background: linear-gradient(160deg, #1e293b, #0f172a);
+      border: 2px solid var(--accent-kid);
+      border-radius: 24px;
+      width: 100%;
+      max-width: 390px;
+      padding: 22px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.65);
+    }
+
+    .welcome-card .avatar-badge {
+      width: 66px;
+      height: 66px;
+      margin: 0 auto;
+      border-radius: 18px;
+      background: rgba(250, 204, 21, 0.16);
+      border: 2px solid var(--accent-kid);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+    }
+
+    .welcome-card h2 {
+      font-size: 21px;
+      color: #fff;
+    }
+
+    .welcome-card p {
       font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    .name-input {
+      width: 100%;
+      background: #0f172a;
+      border: 2px solid rgba(250, 204, 21, 0.5);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      touch-action: manipulation;
+    }
+
+    .name-input:focus {
+      border-color: var(--accent-kid);
+    }
+
+    .btn-start-kid {
+      background: var(--accent-kid);
+      color: #0f172a;
+      border: none;
+      padding: 13px;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 800;
+      width: 100%;
     }
 
     /* Modal de Escolha de Imagem */
@@ -354,8 +402,8 @@
 
     .modal-card {
       background: #1e293b;
-      border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 16px;
+      border: 1.5px solid rgba(255,255,255,0.18);
+      border-radius: 20px;
       width: 100%;
       max-width: 400px;
       padding: 18px;
@@ -365,7 +413,7 @@
     }
 
     .modal-card h3 {
-      font-size: 17px;
+      font-size: 18px;
       color: #fff;
     }
 
@@ -378,12 +426,13 @@
       flex: 1;
       background: #0f172a;
       border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 8px;
-      padding: 8px 10px;
+      border-radius: 10px;
+      padding: 9px 10px;
       color: #fff;
       font-size: 13px;
       user-select: text;
       -webkit-user-select: text;
+      touch-action: manipulation;
     }
 
     .samples-grid {
@@ -394,8 +443,8 @@
 
     .sample-item {
       background: #fff;
-      border-radius: 8px;
-      padding: 6px;
+      border-radius: 12px;
+      padding: 8px;
       cursor: pointer;
       aspect-ratio: 1;
       display: flex;
@@ -405,7 +454,7 @@
     }
 
     .sample-item:hover {
-      border-color: var(--accent);
+      border-color: var(--accent-kid);
     }
 
     .sample-item svg {
@@ -413,19 +462,20 @@
       height: 100%;
     }
 
-    /* Toast de Notificação */
+    /* Aviso na Tela */
     #toast-msg {
       position: fixed;
-      top: 95px;
+      top: 68px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 40;
       background: rgba(15, 23, 42, 0.96);
       color: #fff;
-      border: 1px solid var(--accent);
-      padding: 8px 16px;
+      border: 1.5px solid var(--accent-kid);
+      padding: 9px 16px;
       border-radius: 20px;
-      font-size: 12px;
+      font-size: 13px;
+      font-weight: 700;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
@@ -441,38 +491,32 @@
     <video id="camera-feed" autoplay playsinline muted></video>
     <div id="virtual-paper">
       <div>
-        <strong>Modo Papel Virtual Ativo</strong><br><br>
-        Abra no celular (HTTPS) para ativar a câmera traseira e o rastreamento automático na folha.
+        <strong>Modo Papel Virtual</strong><br><br>
+        Abra no celular para usar a câmera e desenhar no papel!
       </div>
     </div>
   </div>
 
-  <!-- Canvas invisível para rastreamento óptico -->
-  <canvas id="tracker-canvas"></canvas>
-
-  <!-- Camada do Desenho Sobreposto -->
+  <!-- Camada do Desenho -->
   <div id="overlay-layer">
     <div id="drawing-wrapper">
       <img id="drawing-img" alt="Desenho para contornar" />
     </div>
   </div>
 
-  <!-- HUD de Rastreamento Ativo -->
-  <div id="tracking-hud">
-    <span class="pulse-dot"></span>
-    <span id="tracking-status-text">Rastreando folha (0°)</span>
-    <button onclick="recalibrateTracker()" style="padding:2px 8px; font-size:10px; background:#22c55e; color:#052e16; border:none; border-radius:6px;">🔄 Recalibrar</button>
-  </div>
+  <!-- Canvas de Guia / Marcação na Tela -->
+  <canvas id="guide-canvas"></canvas>
 
   <!-- Barra Superior -->
   <div id="top-bar">
-    <div class="app-brand">
+    <div class="app-brand" id="brand-greeting" onclick="openWelcomeModal()">
       <img src="./icon-192.png" alt="Arthur" onerror="this.style.display='none'" />
-      <span>Arthur</span>
+      <span id="brand-label">Arthur</span>
     </div>
     <div class="top-actions">
-      <button id="btn-open-modal">🖼️ Imagem</button>
-      <button id="btn-lock">🔓 Livre</button>
+      <button id="btn-speak" title="Ouvir saudação">🔊</button>
+      <button id="btn-open-modal">🖼️ Desenho</button>
+      <button id="btn-lock">🔓 Mexer</button>
       <button id="btn-flash">🔦</button>
     </div>
   </div>
@@ -483,7 +527,7 @@
       <img src="./icon-192.png" alt="Ícone Arthur" />
       <div>
         <strong>Instalar App Arthur</strong><br>
-        <span style="color:#94a3b8; font-size:12px;">Adicione à tela inicial do celular</span>
+        <span style="color:#94a3b8; font-size:12px;">Colocar na tela do celular</span>
       </div>
     </div>
     <div style="display:flex; gap:6px; align-items:center;">
@@ -492,43 +536,61 @@
     </div>
   </div>
 
-  <!-- Pad de Micro-ajuste -->
-  <div id="nudge-pad">
-    <div></div>
-    <button onclick="nudge(0, -4)">⬆️</button>
-    <div></div>
-    <button onclick="nudge(-4, 0)">⬅️</button>
-    <button onclick="resetTransform()" title="Centralizar">🎯</button>
-    <button onclick="nudge(4, 0)">➡️</button>
-    <div></div>
-    <button onclick="nudge(0, 4)">⬇️</button>
-    <div></div>
-  </div>
-
-  <!-- Painel Inferior de Controles -->
+  <!-- Painel Inferior -->
   <div id="bottom-panel">
     <div style="display:flex; justify-content:space-between; align-items:center;" onclick="togglePanel()">
-      <span style="font-size:12px; font-weight:700; color:#38bdf8;">CONTROLES DE DESENHO</span>
-      <span id="panel-toggle-icon" style="font-size:12px; color:#94a3b8;">▼ Ocultar</span>
+      <span style="font-size:13px; font-weight:800; color:#facc15;">🎨 AJUSTAR DESENHO</span>
+      <span id="panel-toggle-icon" style="font-size:12px; color:#94a3b8;">▼ Esconder</span>
     </div>
 
     <div class="slider-row">
-      <label>Opacidade</label>
+      <label>👀 Força</label>
       <input type="range" id="opacity-slider" min="0.1" max="1" step="0.05" value="0.55" />
-      <span id="opacity-val" style="min-width:36px; text-align:right;">55%</span>
+      <span id="opacity-val" style="min-width:42px; text-align:right;">55%</span>
     </div>
 
     <div class="slider-row">
-      <label>Zoom</label>
+      <label>🔍 Tamanho</label>
       <input type="range" id="scale-slider" min="0.3" max="3" step="0.05" value="1" />
-      <span id="scale-val" style="min-width:36px; text-align:right;">100%</span>
+      <span id="scale-val" style="min-width:42px; text-align:right;">100%</span>
     </div>
 
     <div class="controls-grid">
-      <button id="btn-track">👁️ Rastrear Folha</button>
-      <button id="btn-blend">✨ Tirar Fundo</button>
-      <button id="btn-flip">🪞 Espelhar</button>
-      <button id="btn-nudge">🎯 Ajustar</button>
+      <button id="btn-mark">
+        <span class="emoji">✏️</span>
+        <span>Marcar</span>
+      </button>
+      <button id="btn-anchor">
+        <span class="emoji">📍</span>
+        <span>Voltar Ponto</span>
+      </button>
+      <button id="btn-blend">
+        <span class="emoji">✨</span>
+        <span>Sem Fundo</span>
+      </button>
+      <button id="btn-clear-marks">
+        <span class="emoji">🧹</span>
+        <span>Limpar</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal para Colocar / Alterar o Nome da Criança -->
+  <div id="welcome-modal">
+    <div class="welcome-card">
+      <div class="avatar-badge">🎨</div>
+      <h2>Oi! Qual é o seu nome?</h2>
+      <p>Digite o nome de quem vai desenhar hoje para eu dar um oi bem legal!</p>
+      <input
+        type="text"
+        id="child-name-input"
+        class="name-input"
+        maxlength="24"
+        placeholder="Ex: Lucas, Sofia, Miguel..."
+      />
+      <button type="button" class="btn-start-kid" onclick="saveChildNameAndGreet()">
+        ✨ Vamos desenhar!
+      </button>
     </div>
   </div>
 
@@ -537,16 +599,16 @@
     <div class="modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h3>Escolher Desenho</h3>
-        <button onclick="closeModal()" style="padding:4px 10px;">✕</button>
+        <button onclick="closeModal()" style="padding:5px 10px;">✕</button>
       </div>
 
-      <label style="background:#38bdf8; color:#0f172a; padding:10px; border-radius:10px; text-align:center; font-weight:700; cursor:pointer; font-size:14px;">
-        📁 Escolher da Galeria do Celular
+      <label style="background:#facc15; color:#0f172a; padding:12px; border-radius:12px; text-align:center; font-weight:800; cursor:pointer; font-size:14px;">
+        📱 Pegar da Galeria
         <input type="file" id="file-input" accept="image/*" style="display:none;" />
       </label>
 
       <div>
-        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Ou colar link de imagem da internet:</div>
+        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Ou colar link da internet:</div>
         <div class="url-group">
           <input type="url" id="url-input" placeholder="https://exemplo.com/desenho.png" />
           <button onclick="loadFromUrl()">Abrir</button>
@@ -554,60 +616,50 @@
       </div>
 
       <div>
-        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Desenhos prontos para testar:</div>
+        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Desenhos para testar:</div>
         <div class="samples-grid">
           <div class="sample-item" onclick="loadSample('star')">
-            <svg viewBox="0 0 100 100"><polygon points="50,10 61,38 91,38 67,56 76,85 50,67 24,85 33,56 9,38 39,38" fill="none" stroke="#000" stroke-width="3"/></svg>
+            <svg viewBox="0 0 100 100"><polygon points="50,10 61,38 91,38 67,56 76,85 50,67 24,85 33,56 9,38 39,38" fill="none" stroke="#000" stroke-width="3.5"/></svg>
           </div>
           <div class="sample-item" onclick="loadSample('cat')">
-            <svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="30" fill="none" stroke="#000" stroke-width="3"/><polygon points="25,35 20,12 40,28" fill="none" stroke="#000" stroke-width="3"/><polygon points="75,35 80,12 60,28" fill="none" stroke="#000" stroke-width="3"/><circle cx="40" cy="50" r="3" fill="#000"/><circle cx="60" cy="50" r="3" fill="#000"/><path d="M45,62 Q50,68 55,62" fill="none" stroke="#000" stroke-width="2.5"/></svg>
+            <svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="30" fill="none" stroke="#000" stroke-width="3.5"/><polygon points="25,35 20,12 40,28" fill="none" stroke="#000" stroke-width="3.5"/><polygon points="75,35 80,12 60,28" fill="none" stroke="#000" stroke-width="3.5"/><circle cx="40" cy="50" r="3.5" fill="#000"/><circle cx="60" cy="50" r="3.5" fill="#000"/><path d="M45,62 Q50,68 55,62" fill="none" stroke="#000" stroke-width="3"/></svg>
           </div>
           <div class="sample-item" onclick="loadSample('rose')">
-            <svg viewBox="0 0 100 100"><path d="M50,20 C70,20 75,45 50,55 C25,45 30,20 50,20 Z" fill="none" stroke="#000" stroke-width="3"/><path d="M50,55 L50,90 M50,72 L35,62 M50,78 L65,68" fill="none" stroke="#000" stroke-width="3"/></svg>
+            <svg viewBox="0 0 100 100"><path d="M50,20 C70,20 75,45 50,55 C25,45 30,20 50,20 Z" fill="none" stroke="#000" stroke-width="3.5"/><path d="M50,55 L50,90 M50,72 L35,62 M50,78 L65,68" fill="none" stroke="#000" stroke-width="3.5"/></svg>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Toast de Notificação -->
+  <!-- Aviso -->
   <div id="toast-msg"></div>
 
   <script>
-    // Registro do Service Worker (PWA)
+    // Service Worker (PWA)
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then(reg => console.log('SW registrado:', reg.scope))
-          .catch(err => console.log('Erro SW:', err));
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
 
-    // Controle do Prompt de Instalação PWA
+    // Prompt de Instalação PWA
     let deferredPrompt;
     const installBanner = document.getElementById('install-banner');
-    const btnInstallNow = document.getElementById('btn-install-now');
-    const btnDismissInstall = document.getElementById('btn-dismiss-install');
-
+    document.getElementById('btn-install-now').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBanner.style.display = 'none';
+    });
+    document.getElementById('btn-dismiss-install').addEventListener('click', () => {
+      installBanner.style.display = 'none';
+    });
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
       installBanner.style.display = 'flex';
-    });
-
-    btnInstallNow.addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === 'accepted') {
-        showToast('Aplicativo Arthur instalado!');
-      }
-      deferredPrompt = null;
-      installBanner.style.display = 'none';
-    });
-
-    btnDismissInstall.addEventListener('click', () => {
-      installBanner.style.display = 'none';
     });
 
     function showToast(text) {
@@ -617,10 +669,104 @@
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => {
         toast.style.opacity = '0';
-      }, 3000);
+      }, 2800);
     }
 
-    // Inicialização da Câmera Traseira
+    // =========================================================================
+    // VOZ INFANTIL SUAVE (SEM TOM ROBÓTICO DURO) + NOME DA CRIANÇA
+    // =========================================================================
+    const NAME_STORAGE_KEY = 'arthur_child_name_v1';
+    let cachedKidVoice = null;
+
+    function pickChildFriendlyVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const ptVoices = voices.filter(v => /pt/i.test(v.lang));
+      if (!ptVoices.length) return null;
+
+      // Prioriza vozes femininas/suaves em pt-BR (costumam soar mais doces e próximas de voz infantil com pitch alto)
+      const preferred = ptVoices.find(v =>
+        /luciana|camila|vitoria|vitória|francisca|leticia|letícia|maria|google português do brasil|natural/i.test(v.name)
+      );
+      return preferred || ptVoices[0];
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        cachedKidVoice = pickChildFriendlyVoice();
+      };
+      cachedKidVoice = pickChildFriendlyVoice();
+    }
+
+    function speakKidGreeting(name) {
+      const cleanName = (name || '').trim();
+      const phrase = cleanName
+        ? `Olá, ${cleanName}! Vamos desenhar hoje o quê?`
+        : 'Olá! Vamos desenhar hoje o quê?';
+
+      showToast(`🎉 ${phrase}`);
+
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(phrase);
+        utter.lang = 'pt-BR';
+        const voice = cachedKidVoice || pickChildFriendlyVoice();
+        if (voice) utter.voice = voice;
+
+        // Ajuste leve de tom e ritmo para parecer criança animada sem estourar ou soar robótico
+        utter.pitch = 1.32;
+        utter.rate = 1.04;
+        utter.volume = 1;
+
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Falha silenciosa caso o navegador bloqueie áudio automático
+      }
+    }
+
+    function applyChildNameToUI(name) {
+      const label = document.getElementById('brand-label');
+      const clean = (name || '').trim();
+      label.textContent = clean ? `Arthur • ${clean}` : 'Arthur';
+    }
+
+    function openWelcomeModal() {
+      const saved = localStorage.getItem(NAME_STORAGE_KEY) || '';
+      const input = document.getElementById('child-name-input');
+      input.value = saved;
+      document.getElementById('welcome-modal').style.display = 'flex';
+      setTimeout(() => input.focus(), 120);
+    }
+
+    function saveChildNameAndGreet() {
+      const input = document.getElementById('child-name-input');
+      const name = input.value.trim();
+      if (name) {
+        localStorage.setItem(NAME_STORAGE_KEY, name);
+      }
+      applyChildNameToUI(name);
+      document.getElementById('welcome-modal').style.display = 'none';
+      speakKidGreeting(name);
+    }
+
+    document.getElementById('child-name-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveChildNameAndGreet();
+      }
+    });
+
+    document.getElementById('btn-speak').addEventListener('click', () => {
+      const saved = localStorage.getItem(NAME_STORAGE_KEY) || '';
+      if (!saved) {
+        openWelcomeModal();
+      } else {
+        speakKidGreeting(saved);
+      }
+    });
+
+    // Câmera Traseira
     const video = document.getElementById('camera-feed');
     const virtualPaper = document.getElementById('virtual-paper');
     let videoTrack = null;
@@ -629,11 +775,7 @@
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         });
         video.srcObject = stream;
@@ -645,259 +787,46 @@
     }
     startCamera();
 
-    // Lanterna (Flash)
+    // Flash
     document.getElementById('btn-flash').addEventListener('click', async () => {
       if (!videoTrack) {
-        showToast('Flash disponível apenas com a câmera ativa');
+        showToast('Flash só funciona com a câmera ligada');
         return;
       }
       try {
         torchOn = !torchOn;
-        await videoTrack.applyConstraints({
-          advanced: [{ torch: torchOn }]
-        });
+        await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
         document.getElementById('btn-flash').classList.toggle('active', torchOn);
-        showToast(torchOn ? 'Lanterna ligada' : 'Lanterna desligada');
       } catch (e) {
-        showToast('Este aparelho não suporta flash via navegador');
+        showToast('Flash não disponível neste aparelho');
       }
     });
 
-    // Estado de Transformação do Desenho
+    // Estado do Desenho
     const wrapper = document.getElementById('drawing-wrapper');
     const imgEl = document.getElementById('drawing-img');
     let state = {
       x: 0,
       y: 0,
       scale: 1,
-      rotation: 0,
-      flipped: false,
       locked: false
     };
 
-    // Offset calculado pelo rastreamento óptico
-    let trackOffset = { dx: 0, dy: 0, dAngle: 0, dScale: 1 };
+    let savedSpot = { x: 0, y: 0, scale: 1 };
 
     function updateTransform() {
-      const flipScale = state.flipped ? -1 : 1;
-      const totalX = state.x + trackOffset.dx;
-      const totalY = state.y + trackOffset.dy;
-      const totalRot = state.rotation + trackOffset.dAngle;
-      const totalScale = state.scale * trackOffset.dScale;
-
-      wrapper.style.transform = `translate(${totalX}px, ${totalY}px) rotate(${totalRot}deg) scale(${totalScale * flipScale}, ${totalScale})`;
+      wrapper.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.scale})`;
       document.getElementById('scale-slider').value = state.scale;
-      document.getElementById('scale-val').textContent = Math.round(totalScale * 100) + '%';
+      document.getElementById('scale-val').textContent = Math.round(state.scale * 100) + '%';
     }
 
-    function resetTransform() {
-      state.x = 0;
-      state.y = 0;
-      state.scale = 1;
-      state.rotation = 0;
-      trackOffset = { dx: 0, dy: 0, dAngle: 0, dScale: 1 };
-      updateTransform();
-      showToast('Posição centralizada');
-    }
-
-    function nudge(dx, dy) {
-      state.x += dx;
-      state.y += dy;
-      updateTransform();
-    }
-
-    // =========================================================================
-    // MOTOR DE RASTREAMENTO ÓPTICO (ACOMPANHA A FOLHA, CANETA E ROTAÇÃO 360°)
-    // =========================================================================
-    const trackerCanvas = document.getElementById('tracker-canvas');
-    const tCtx = trackerCanvas.getContext('2d', { willReadFrequently: true });
-    const PROC_W = 160; // Resolução otimizada para rodar a 30fps sem esquentar o celular
-    const PROC_H = 120;
-    trackerCanvas.width = PROC_W;
-    trackerCanvas.height = PROC_H;
-
-    let isTracking = false;
-    let refFrame = null;
-    let refFeatures = null;
-    let trackLoopId = null;
-
-    // Extrai assinatura espacial (centro de massa + eixo principal/ângulo + dispersão) dos traços escuros/caneta na folha
-    function extractPaperSignature(grayData, w, h) {
-      // Calcula brilho médio para adaptar a qualquer iluminação
-      let sumLum = 0;
-      for (let i = 0; i < grayData.length; i++) sumLum += grayData[i];
-      const meanLum = sumLum / grayData.length;
-      const threshold = meanLum * 0.72; // Detecta traços de caneta/lápis e objeto de referência sobre a folha clara
-
-      let m00 = 0, m10 = 0, m01 = 0;
-      // Analisa a região central da folha (ignora bordas extremas onde a mão entra/sai)
-      const marginX = Math.floor(w * 0.12);
-      const marginY = Math.floor(h * 0.12);
-
-      for (let y = marginY; y < h - marginY; y++) {
-        for (let x = marginX; x < w - marginX; x++) {
-          const val = grayData[y * w + x];
-          if (val < threshold) {
-            const weight = (threshold - val);
-            m00 += weight;
-            m10 += x * weight;
-            m01 += y * weight;
-          }
-        }
-      }
-
-      if (m00 < 500) return null; // Pouco contraste na folha
-
-      const cx = m10 / m00;
-      const cy = m01 / m00;
-
-      // Momentos centrais de segunda ordem para calcular rotação (0 a 360°) e escala
-      let mu20 = 0, mu02 = 0, mu11 = 0;
-      for (let y = marginY; y < h - marginY; y++) {
-        for (let x = marginX; x < w - marginX; x++) {
-          const val = grayData[y * w + x];
-          if (val < threshold) {
-            const weight = (threshold - val);
-            const dx = x - cx;
-            const dy = y - cy;
-            mu20 += dx * dx * weight;
-            mu02 += dy * dy * weight;
-            mu11 += dx * dy * weight;
-          }
-        }
-      }
-
-      mu20 /= m00;
-      mu02 /= m00;
-      mu11 /= m00;
-
-      // Ângulo principal da distribuição dos traços/caneta na folha
-      const angleRad = 0.5 * Math.atan2(2 * mu11, mu20 - mu02);
-      const spread = Math.sqrt(mu20 + mu02); // Dispersão para detectar aproximação/afastamento
-
-      return { cx, cy, angleRad, spread, mass: m00 };
-    }
-
-    function getGrayscaleFrame() {
-      tCtx.drawImage(video, 0, 0, PROC_W, PROC_H);
-      const imgData = tCtx.getImageData(0, 0, PROC_W, PROC_H).data;
-      const gray = new Uint8Array(PROC_W * PROC_H);
-      for (let i = 0, j = 0; i < imgData.length; i += 4, j++) {
-        gray[j] = (imgData[i] * 0.299 + imgData[i + 1] * 0.587 + imgData[i + 2] * 0.114);
-      }
-      return gray;
-    }
-
-    let lastAngle = 0;
-    let cumulativeAngle = 0;
-
-    function captureReference() {
-      if (!videoTrack) {
-        showToast('Abra no celular com câmera ativa para rastrear a folha.');
-        return false;
-      }
-      const gray = getGrayscaleFrame();
-      const sig = extractPaperSignature(gray, PROC_W, PROC_H);
-      if (!sig) {
-        showToast('Faça alguns traços ou coloque a caneta na folha antes de ativar!');
-        return false;
-      }
-      // Incorpora qualquer deslocamento anterior ao estado base
-      state.x += trackOffset.dx;
-      state.y += trackOffset.dy;
-      state.rotation += trackOffset.dAngle;
-      state.scale *= trackOffset.dScale;
-      trackOffset = { dx: 0, dy: 0, dAngle: 0, dScale: 1 };
-
-      refFeatures = sig;
-      lastAngle = sig.angleRad;
-      cumulativeAngle = 0;
-      return true;
-    }
-
-    function trackingStep() {
-      if (!isTracking) return;
-
-      const gray = getGrayscaleFrame();
-      const curr = extractPaperSignature(gray, PROC_W, PROC_H);
-
-      if (curr && refFeatures) {
-        // Converte deslocamento do sensor (160x120) para pixels da tela do celular
-        const scaleX = window.innerWidth / PROC_W;
-        const scaleY = window.innerHeight / PROC_H;
-
-        const targetDx = (curr.cx - refFeatures.cx) * scaleX;
-        const targetDy = (curr.cy - refFeatures.cy) * scaleY;
-
-        // Desembrulha ângulo contínuo para suportar rotação completa de 360° sem pulos
-        let deltaAngle = curr.angleRad - lastAngle;
-        if (deltaAngle > Math.PI / 2) deltaAngle -= Math.PI;
-        if (deltaAngle < -Math.PI / 2) deltaAngle += Math.PI;
-        cumulativeAngle += deltaAngle;
-        lastAngle = curr.angleRad;
-
-        const targetDeg = cumulativeAngle * (180 / Math.PI);
-
-        // Razão de escala (se aproximar ou afastar o celular da folha)
-        let targetScale = curr.spread / refFeatures.spread;
-        targetScale = Math.max(0.6, Math.min(1.6, targetScale));
-
-        // Suavização exponencial (filtro passa-baixa) para eliminar tremores da mão
-        const smooth = 0.25;
-        trackOffset.dx += (targetDx - trackOffset.dx) * smooth;
-        trackOffset.dy += (targetDy - trackOffset.dy) * smooth;
-        trackOffset.dAngle += (targetDeg - trackOffset.dAngle) * smooth;
-        trackOffset.dScale += (targetScale - trackOffset.dScale) * 0.15;
-
-        updateTransform();
-        document.getElementById('tracking-status-text').textContent =
-          `Rastreando folha (${Math.round(trackOffset.dAngle)}°)`;
-      }
-
-      trackLoopId = requestAnimationFrame(trackingStep);
-    }
-
-    function recalibrateTracker() {
-      if (captureReference()) {
-        showToast('Nova referência da folha capturada!');
-      }
-    }
-
-    document.getElementById('btn-track').addEventListener('click', (e) => {
-      if (!isTracking) {
-        if (!captureReference()) return;
-        isTracking = true;
-        e.currentTarget.classList.add('tracking-active');
-        e.currentTarget.innerHTML = '🟢 Rastreando';
-        document.getElementById('tracking-hud').style.display = 'flex';
-        showToast('Rastreamento ativado! O desenho seguirá os traços na folha.');
-        trackingStep();
-      } else {
-        isTracking = false;
-        cancelAnimationFrame(trackLoopId);
-        // Consolida posição atual
-        state.x += trackOffset.dx;
-        state.y += trackOffset.dy;
-        state.rotation += trackOffset.dAngle;
-        state.scale *= trackOffset.dScale;
-        trackOffset = { dx: 0, dy: 0, dAngle: 0, dScale: 1 };
-        e.currentTarget.classList.remove('tracking-active');
-        e.currentTarget.innerHTML = '👁️ Rastrear Folha';
-        document.getElementById('tracking-hud').style.display = 'none';
-        showToast('Rastreamento pausado');
-      }
-    });
-
-    // =========================================================================
-    // GESTOS DE ARRASTAR E PINÇA (1 E 2 DEDOS)
-    // =========================================================================
+    // Arrastar com 1 dedo e Zoom com 2 dedos
     let isDragging = false;
     let startX = 0, startY = 0;
     let initialDist = 0, initialScale = 1;
-    let initialAngle = 0, initialRotation = 0;
 
     wrapper.addEventListener('pointerdown', (e) => {
-      if (state.locked) return;
+      if (state.locked || markingMode) return;
       isDragging = true;
       startX = e.clientX - state.x;
       startY = e.clientY - state.y;
@@ -905,7 +834,7 @@
     });
 
     wrapper.addEventListener('pointermove', (e) => {
-      if (!isDragging || state.locked) return;
+      if (!isDragging || state.locked || markingMode) return;
       state.x = e.clientX - startX;
       state.y = e.clientY - startY;
       updateTransform();
@@ -917,29 +846,86 @@
 
     const overlay = document.getElementById('overlay-layer');
     overlay.addEventListener('touchstart', (e) => {
-      if (state.locked || e.touches.length !== 2) return;
+      if (state.locked || markingMode || e.touches.length !== 2) return;
       isDragging = false;
-      const dx = e.touches[1].clientX - e.touches[0].clientX;
-      const dy = e.touches[1].clientY - e.touches[0].clientY;
-      initialDist = Math.hypot(dx, dy);
+      initialDist = Math.hypot(
+        e.touches[1].clientX - e.touches[0].clientX,
+        e.touches[1].clientY - e.touches[0].clientY
+      );
       initialScale = state.scale;
-      initialAngle = Math.atan2(dy, dx) * 180 / Math.PI;
-      initialRotation = state.rotation;
     }, { passive: true });
 
     overlay.addEventListener('touchmove', (e) => {
-      if (state.locked || e.touches.length !== 2) return;
-      const dx = e.touches[1].clientX - e.touches[0].clientX;
-      const dy = e.touches[1].clientY - e.touches[0].clientY;
-      const dist = Math.hypot(dx, dy);
-      const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-
+      if (state.locked || markingMode || e.touches.length !== 2) return;
+      const dist = Math.hypot(
+        e.touches[1].clientX - e.touches[0].clientX,
+        e.touches[1].clientY - e.touches[0].clientY
+      );
       state.scale = Math.min(3, Math.max(0.3, initialScale * (dist / initialDist)));
-      state.rotation = initialRotation + (angle - initialAngle);
       updateTransform();
     }, { passive: true });
 
-    // Controles de Interface
+    // Canvas Interativo para Marcações na Tela
+    const guideCanvas = document.getElementById('guide-canvas');
+    const gCtx = guideCanvas.getContext('2d');
+    let markingMode = false;
+    let isDrawingGuide = false;
+
+    function resizeCanvas() {
+      guideCanvas.width = window.innerWidth;
+      guideCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    document.getElementById('btn-mark').addEventListener('click', (e) => {
+      markingMode = !markingMode;
+      guideCanvas.classList.toggle('drawing-mode', markingMode);
+      e.currentTarget.classList.toggle('kid-active', markingMode);
+      showToast(markingMode ? 'Toque na tela para fazer marcas!' : 'Marcação desligada');
+    });
+
+    guideCanvas.addEventListener('pointerdown', (e) => {
+      if (!markingMode) return;
+      isDrawingGuide = true;
+      gCtx.beginPath();
+      gCtx.moveTo(e.clientX, e.clientY);
+      gCtx.lineWidth = 5;
+      gCtx.lineCap = 'round';
+      gCtx.strokeStyle = '#facc15';
+    });
+
+    guideCanvas.addEventListener('pointermove', (e) => {
+      if (!markingMode || !isDrawingGuide) return;
+      gCtx.lineTo(e.clientX, e.clientY);
+      gCtx.stroke();
+    });
+
+    guideCanvas.addEventListener('pointerup', () => {
+      isDrawingGuide = false;
+    });
+
+    document.getElementById('btn-clear-marks').addEventListener('click', () => {
+      gCtx.clearRect(0, 0, guideCanvas.width, guideCanvas.height);
+      showToast('Marcas limpas!');
+    });
+
+    // Salvar e Voltar Ponto
+    document.getElementById('btn-anchor').addEventListener('click', () => {
+      if (!window._hasSavedSpot) {
+        savedSpot = { x: state.x, y: state.y, scale: state.scale };
+        window._hasSavedSpot = true;
+        showToast('Ponto salvo! Se mexer, toque de novo para voltar.');
+      } else {
+        state.x = savedSpot.x;
+        state.y = savedSpot.y;
+        state.scale = savedSpot.scale;
+        updateTransform();
+        showToast('Desenho voltou para o ponto!');
+      }
+    });
+
+    // Controles
     document.getElementById('opacity-slider').addEventListener('input', (e) => {
       const val = e.target.value;
       imgEl.style.opacity = val;
@@ -953,37 +939,24 @@
 
     document.getElementById('btn-lock').addEventListener('click', (e) => {
       state.locked = !state.locked;
+      savedSpot = { x: state.x, y: state.y, scale: state.scale };
+      window._hasSavedSpot = true;
       wrapper.classList.toggle('locked', state.locked);
-      e.target.textContent = state.locked ? '🔒 Travado' : '🔓 Livre';
+      e.target.textContent = state.locked ? '🔒 Travado' : '🔓 Mexer';
       e.target.classList.toggle('locked-btn', state.locked);
-      showToast(state.locked ? 'Toques na imagem travados' : 'Imagem liberada para ajuste');
+      showToast(state.locked ? 'Travado para desenhar!' : 'Pode mexer no desenho!');
     });
 
     document.getElementById('btn-blend').addEventListener('click', (e) => {
       imgEl.classList.toggle('blend-multiply');
-      const active = imgEl.classList.contains('blend-multiply');
-      e.target.classList.toggle('active', active);
-      showToast(active ? 'Fundo branco removido' : 'Imagem normal');
-    });
-
-    document.getElementById('btn-flip').addEventListener('click', (e) => {
-      state.flipped = !state.flipped;
-      e.target.classList.toggle('active', state.flipped);
-      updateTransform();
-    });
-
-    document.getElementById('btn-nudge').addEventListener('click', (e) => {
-      const pad = document.getElementById('nudge-pad');
-      const visible = pad.style.display === 'grid';
-      pad.style.display = visible ? 'none' : 'grid';
-      e.target.classList.toggle('active', !visible);
+      e.currentTarget.classList.toggle('active', imgEl.classList.contains('blend-multiply'));
     });
 
     function togglePanel() {
       const panel = document.getElementById('bottom-panel');
       const icon = document.getElementById('panel-toggle-icon');
       panel.classList.toggle('minimized');
-      icon.textContent = panel.classList.contains('minimized') ? '▲ Mostrar' : '▼ Ocultar';
+      icon.textContent = panel.classList.contains('minimized') ? '▲ Mostrar' : '▼ Esconder';
     }
 
     // Modal de Imagens
@@ -1001,8 +974,9 @@
       const reader = new FileReader();
       reader.onload = (ev) => {
         imgEl.src = ev.target.result;
+        window._hasSavedSpot = false;
         closeModal();
-        showToast('Imagem da galeria carregada!');
+        showToast('Desenho carregado!');
       };
       reader.readAsDataURL(file);
     });
@@ -1011,21 +985,34 @@
       const url = document.getElementById('url-input').value.trim();
       if (!url) return;
       imgEl.src = url;
+      window._hasSavedSpot = false;
       closeModal();
-      showToast('Imagem carregada do link!');
     }
 
     function loadSample(type) {
       const svgs = {
-        star: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><polygon points="100,20 122,76 182,76 134,112 152,170 100,134 48,170 66,112 18,76 78,76" fill="none" stroke="#000" stroke-width="4"/></svg>`,
-        cat: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="110" r="60" fill="none" stroke="#000" stroke-width="4"/><polygon points="50,70 40,24 80,56" fill="none" stroke="#000" stroke-width="4"/><polygon points="150,70 160,24 120,56" fill="none" stroke="#000" stroke-width="4"/><circle cx="80" cy="100" r="6" fill="#000"/><circle cx="120" cy="100" r="6" fill="#000"/><path d="M90,124 Q100,136 110,124" fill="none" stroke="#000" stroke-width="4"/></svg>`,
-        rose: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path d="M100,40 C140,40 150,90 100,110 C50,90 60,40 100,40 Z" fill="none" stroke="#000" stroke-width="4"/><path d="M100,110 L100,180 M100,144 L70,124 M100,156 L130,136" fill="none" stroke="#000" stroke-width="4"/></svg>`
+        star: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><polygon points="100,20 122,76 182,76 134,112 152,170 100,134 48,170 66,112 18,76 78,76" fill="none" stroke="#000" stroke-width="4.5"/></svg>`,
+        cat: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="110" r="60" fill="none" stroke="#000" stroke-width="4.5"/><polygon points="50,70 40,24 80,56" fill="none" stroke="#000" stroke-width="4.5"/><polygon points="150,70 160,24 120,56" fill="none" stroke="#000" stroke-width="4.5"/><circle cx="80" cy="100" r="6" fill="#000"/><circle cx="120" cy="100" r="6" fill="#000"/><path d="M90,124 Q100,136 110,124" fill="none" stroke="#000" stroke-width="4.5"/></svg>`,
+        rose: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path d="M100,40 C140,40 150,90 100,110 C50,90 60,40 100,40 Z" fill="none" stroke="#000" stroke-width="4.5"/><path d="M100,110 L100,180 M100,144 L70,124 M100,156 L130,136" fill="none" stroke="#000" stroke-width="4.5"/></svg>`
       };
       imgEl.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(svgs[type]);
+      window._hasSavedSpot = false;
       closeModal();
     }
 
     loadSample('cat');
+
+    // Inicialização da saudação com o nome
+    (function initGreeting() {
+      const savedName = localStorage.getItem(NAME_STORAGE_KEY) || '';
+      applyChildNameToUI(savedName);
+      if (savedName) {
+        // Se já tiver nome salvo, cumprimenta ao abrir (e permite trocar tocando no nome lá em cima)
+        setTimeout(() => speakKidGreeting(savedName), 400);
+      } else {
+        openWelcomeModal();
+      }
+    })();
   </script>
 </body>
 </html>
