@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Arthur - Desenho AR</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Arthur" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --panel-bg: rgba(15, 23, 42, 0.88);
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --text: #f8fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Câmera ou Papel Virtual */
+    #camera-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+
+    video#camera-feed {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #virtual-paper {
+      display: none;
+      width: 90%;
+      height: 85%;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      position: relative;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    /* Camada do Desenho */
+    #overlay-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+    }
+
+    #drawing-wrapper {
+      position: absolute;
+      transform-origin: center center;
+      will-change: transform;
+      cursor: grab;
+    }
+
+    #drawing-wrapper.locked {
+      pointer-events: none;
+    }
+
+    #drawing-img {
+      max-width: 80vw;
+      max-height: 70vh;
+      opacity: 0.55;
+      transition: filter 0.2s ease;
+      pointer-events: none;
+      display: block;
+    }
+
+    .blend-multiply {
+      mix-blend-mode: multiply;
+    }
+
+    /* Barra Superior */
+    #top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      padding: 12px 14px;
+      background: linear-gradient(to bottom, rgba(15,23,42,0.92), rgba(15,23,42,0));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+      color: #fff;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+    }
+
+    .app-brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      background: var(--panel-bg);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    button.locked-btn {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    /* Banner de Instalação PWA */
+    #install-banner {
+      display: none;
+      position: fixed;
+      top: 60px;
+      left: 12px;
+      right: 12px;
+      z-index: 25;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.65);
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    #install-banner .info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    #install-banner .info img {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+    }
+
+    #btn-install-now {
+      background: var(--success);
+      color: #052e16;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* Painel Inferior */
+    #bottom-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(255,255,255,0.12);
+      padding: 12px 16px 20px;
+      border-radius: 18px 18px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform 0.25s ease;
+    }
+
+    #bottom-panel.minimized {
+      transform: translateY(calc(100% - 44px));
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .slider-row label {
+      min-width: 75px;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 6px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .controls-grid button {
+      flex-direction: column;
+      padding: 8px 4px;
+      font-size: 11px;
+      gap: 4px;
+    }
+
+    /* Micro-ajuste de Âncora */
+    #nudge-pad {
+      display: none;
+      position: fixed;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 15;
+      background: var(--panel-bg);
+      padding: 8px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.15);
+      grid-template-columns: repeat(3, 36px);
+      gap: 4px;
+    }
+
+    #nudge-pad button {
+      padding: 6px;
+      font-size: 14px;
+    }
+
+    /* Modal de Escolha de Imagem */
+    #image-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(0,0,0,0.8);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 400px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card h3 {
+      font-size: 17px;
+      color: #fff;
+    }
+
+    .url-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .url-group input {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #fff;
+      font-size: 13px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .samples-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .sample-item {
+      background: #fff;
+      border-radius: 8px;
+      padding: 6px;
+      cursor: pointer;
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid transparent;
+    }
+
+    .sample-item:hover {
+      border-color: var(--accent);
+    }
+
+    .sample-item svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Modal Customizado de Mensagem */
+    #toast-msg {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.95);
+      color: #fff;
+      border: 1px solid var(--accent);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Câmera Traseira ou Papel Virtual -->
+  <div id="camera-container">
+    <video id="camera-feed" autoplay playsinline muted></video>
+    <div id="virtual-paper">
+      <div>
+        <strong>Modo Papel Virtual Ativo</strong><br><br>
+        Abra no celular (HTTPS) para ativar a câmera traseira e projetar sobre o papel real.
+      </div>
+    </div>
+  </div>
+
+  <!-- Camada do Desenho Sobreposto -->
+  <div id="overlay-layer">
+    <div id="drawing-wrapper">
+      <img id="drawing-img" alt="Desenho para contornar" />
+    </div>
+  </div>
+
+  <!-- Barra Superior -->
+  <div id="top-bar">
+    <div class="app-brand">
+      <img src="./icon-192.png" alt="Arthur" onerror="this.style.display='none'" />
+      <span>Arthur</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-open-modal">🖼️ Imagem</button>
+      <button id="btn-lock">🔓 Livre</button>
+      <button id="btn-flash">🔦 Flash</button>
+    </div>
+  </div>
+
+  <!-- Banner de Instalação PWA -->
+  <div id="install-banner">
+    <div class="info">
+      <img src="./icon-192.png" alt="Ícone Arthur" />
+      <div>
+        <strong>Instalar App Arthur</strong><br>
+        <span style="color:#94a3b8; font-size:12px;">Adicione à tela inicial do celular</span>
+      </div>
+    </div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button id="btn-install-now">Instalar</button>
+      <button id="btn-dismiss-install" style="padding:8px;">✕</button>
+    </div>
+  </div>
+
+  <!-- Pad de Micro-ajuste (Realinhamento rápido) -->
+  <div id="nudge-pad">
+    <div></div>
+    <button onclick="nudge(0, -4)">⬆️</button>
+    <div></div>
+    <button onclick="nudge(-4, 0)">⬅️</button>
+    <button onclick="resetTransform()" title="Centralizar">🎯</button>
+    <button onclick="nudge(4, 0)">➡️</button>
+    <div></div>
+    <button onclick="nudge(0, 4)">⬇️</button>
+    <div></div>
+  </div>
+
+  <!-- Painel Inferior de Controles -->
+  <div id="bottom-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center;" onclick="togglePanel()">
+      <span style="font-size:12px; font-weight:700; color:#38bdf8;">CONTROLES DE DESENHO</span>
+      <span id="panel-toggle-icon" style="font-size:12px; color:#94a3b8;">▼ Ocultar</span>
+    </div>
+
+    <div class="slider-row">
+      <label>Opacidade</label>
+      <input type="range" id="opacity-slider" min="0.1" max="1" step="0.05" value="0.55" />
+      <span id="opacity-val" style="min-width:36px; text-align:right;">55%</span>
+    </div>
+
+    <div class="slider-row">
+      <label>Zoom</label>
+      <input type="range" id="scale-slider" min="0.3" max="3" step="0.05" value="1" />
+      <span id="scale-val" style="min-width:36px; text-align:right;">100%</span>
+    </div>
+
+    <div class="controls-grid">
+      <button id="btn-blend">✨ Tirar Fundo</button>
+      <button id="btn-flip">🪞 Espelhar</button>
+      <button id="btn-nudge">🎯 Ajustar</button>
+      <button id="btn-anchor">⚓ Âncora</button>
+    </div>
+  </div>
+
+  <!-- Modal para Escolher Desenho -->
+  <div id="image-modal">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3>Escolher Desenho</h3>
+        <button onclick="closeModal()" style="padding:4px 10px;">✕</button>
+      </div>
+
+      <label style="background:#38bdf8; color:#0f172a; padding:10px; border-radius:10px; text-align:center; font-weight:700; cursor:pointer; font-size:14px;">
+        📁 Escolher da Galeria do Celular
+        <input type="file" id="file-input" accept="image/*" style="display:none;" />
+      </label>
+
+      <div>
+        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Ou colar link de imagem da internet:</div>
+        <div class="url-group">
+          <input type="url" id="url-input" placeholder="https://exemplo.com/desenho.png" />
+          <button onclick="loadFromUrl()">Abrir</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Desenhos prontos para testar:</div>
+        <div class="samples-grid">
+          <div class="sample-item" onclick="loadSample('star')">
+            <svg viewBox="0 0 100 100"><polygon points="50,10 61,38 91,38 67,56 76,85 50,67 24,85 33,56 9,38 39,38" fill="none" stroke="#000" stroke-width="3"/></svg>
+          </div>
+          <div class="sample-item" onclick="loadSample('cat')">
+            <svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="30" fill="none" stroke="#000" stroke-width="3"/><polygon points="25,35 20,12 40,28" fill="none" stroke="#000" stroke-width="3"/><polygon points="75,35 80,12 60,28" fill="none" stroke="#000" stroke-width="3"/><circle cx="40" cy="50" r="3" fill="#000"/><circle cx="60" cy="50" r="3" fill="#000"/><path d="M45,62 Q50,68 55,62" fill="none" stroke="#000" stroke-width="2.5"/></svg>
+          </div>
+          <div class="sample-item" onclick="loadSample('rose')">
+            <svg viewBox="0 0 100 100"><path d="M50,20 C70,20 75,45 50,55 C25,45 30,20 50,20 Z" fill="none" stroke="#000" stroke-width="3"/><path d="M50,55 L50,90 M50,72 L35,62 M50,78 L65,68" fill="none" stroke="#000" stroke-width="3"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast-msg"></div>
+
+  <script>
+    // Registro do Service Worker (PWA)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('SW registrado:', reg.scope))
+          .catch(err => console.log('Erro SW:', err));
+      });
+    }
+
+    // Controle do Prompt de Instalação PWA
+    let deferredPrompt;
+    const installBanner = document.getElementById('install-banner');
+    const btnInstallNow = document.getElementById('btn-install-now');
+    const btnDismissInstall = document.getElementById('btn-dismiss-install');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBanner.style.display = 'flex';
+    });
+
+    btnInstallNow.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        showToast('Aplicativo Arthur instalado!');
+      }
+      deferredPrompt = null;
+      installBanner.style.display = 'none';
+    });
+
+    btnDismissInstall.addEventListener('click', () => {
+      installBanner.style.display = 'none';
+    });
+
+    // Toast Helper
+    function showToast(text) {
+      const toast = document.getElementById('toast-msg');
+      toast.textContent = text;
+      toast.style.opacity = '1';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.style.opacity = '0';
+      }, 2600);
+    }
+
+    // Inicialização da Câmera Traseira
+    const video = document.getElementById('camera-feed');
+    const virtualPaper = document.getElementById('virtual-paper');
+    let videoTrack = null;
+    let torchOn = false;
+
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        video.srcObject = stream;
+        videoTrack = stream.getVideoTracks()[0];
+      } catch (err) {
+        video.style.display = 'none';
+        virtualPaper.style.display = 'flex';
+      }
+    }
+    startCamera();
+
+    // Lanterna (Flash)
+    document.getElementById('btn-flash').addEventListener('click', async () => {
+      if (!videoTrack) {
+        showToast('Flash disponível apenas com a câmera ativa');
+        return;
+      }
+      try {
+        torchOn = !torchOn;
+        await videoTrack.applyConstraints({
+          advanced: [{ torch: torchOn }]
+        });
+        document.getElementById('btn-flash').classList.toggle('active', torchOn);
+        showToast(torchOn ? 'Lanterna ligada' : 'Lanterna desligada');
+      } catch (e) {
+        showToast('Este aparelho não suporta flash via navegador');
+      }
+    });
+
+    // Estado de Transformação do Desenho
+    const wrapper = document.getElementById('drawing-wrapper');
+    const imgEl = document.getElementById('drawing-img');
+    let state = {
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotation: 0,
+      flipped: false,
+      locked: false,
+      anchored: false
+    };
+
+    let anchorReference = { x: 0, y: 0, scale: 1, rotation: 0 };
+
+    function updateTransform() {
+      const flipScale = state.flipped ? -1 : 1;
+      wrapper.style.transform = `translate(${state.x}px, ${state.y}px) rotate(${state.rotation}deg) scale(${state.scale * flipScale}, ${state.scale})`;
+      document.getElementById('scale-slider').value = state.scale;
+      document.getElementById('scale-val').textContent = Math.round(state.scale * 100) + '%';
+    }
+
+    function resetTransform() {
+      state.x = 0;
+      state.y = 0;
+      state.scale = 1;
+      state.rotation = 0;
+      updateTransform();
+      showToast('Posição centralizada');
+    }
+
+    function nudge(dx, dy) {
+      state.x += dx;
+      state.y += dy;
+      updateTransform();
+    }
+
+    // Gestos de Arrastar e Pinça (1 e 2 dedos)
+    let isDragging = false;
+    let startX = 0, startY = 0;
+    let initialDist = 0, initialScale = 1;
+    let initialAngle = 0, initialRotation = 0;
+
+    wrapper.addEventListener('pointerdown', (e) => {
+      if (state.locked) return;
+      isDragging = true;
+      startX = e.clientX - state.x;
+      startY = e.clientY - state.y;
+      wrapper.setPointerCapture(e.pointerId);
+    });
+
+    wrapper.addEventListener('pointermove', (e) => {
+      if (!isDragging || state.locked) return;
+      state.x = e.clientX - startX;
+      state.y = e.clientY - startY;
+      updateTransform();
+    });
+
+    wrapper.addEventListener('pointerup', () => {
+      isDragging = false;
+    });
+
+    // Suporte multi-toque para Zoom e Rotação com dois dedos
+    const overlay = document.getElementById('overlay-layer');
+    overlay.addEventListener('touchstart', (e) => {
+      if (state.locked || e.touches.length !== 2) return;
+      isDragging = false;
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      initialDist = Math.hypot(dx, dy);
+      initialScale = state.scale;
+      initialAngle = Math.atan2(dy, dx) * 180 / Math.PI;
+      initialRotation = state.rotation;
+    }, { passive: true });
+
+    overlay.addEventListener('touchmove', (e) => {
+      if (state.locked || e.touches.length !== 2) return;
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      const dist = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+      state.scale = Math.min(3, Math.max(0.3, initialScale * (dist / initialDist)));
+      state.rotation = initialRotation + (angle - initialAngle);
+      updateTransform();
+    }, { passive: true });
+
+    // Controles de Interface
+    document.getElementById('opacity-slider').addEventListener('input', (e) => {
+      const val = e.target.value;
+      imgEl.style.opacity = val;
+      document.getElementById('opacity-val').textContent = Math.round(val * 100) + '%';
+    });
+
+    document.getElementById('scale-slider').addEventListener('input', (e) => {
+      state.scale = parseFloat(e.target.value);
+      updateTransform();
+    });
+
+    document.getElementById('btn-lock').addEventListener('click', (e) => {
+      state.locked = !state.locked;
+      wrapper.classList.toggle('locked', state.locked);
+      e.target.textContent = state.locked ? '🔒 Travado' : '🔓 Livre';
+      e.target.classList.toggle('locked-btn', state.locked);
+      showToast(state.locked ? 'Toques na imagem travados' : 'Imagem liberada para ajuste');
+    });
+
+    document.getElementById('btn-blend').addEventListener('click', (e) => {
+      imgEl.classList.toggle('blend-multiply');
+      const active = imgEl.classList.contains('blend-multiply');
+      e.target.classList.toggle('active', active);
+      showToast(active ? 'Fundo branco removido' : 'Imagem normal');
+    });
+
+    document.getElementById('btn-flip').addEventListener('click', (e) => {
+      state.flipped = !state.flipped;
+      e.target.classList.toggle('active', state.flipped);
+      updateTransform();
+    });
+
+    document.getElementById('btn-nudge').addEventListener('click', (e) => {
+      const pad = document.getElementById('nudge-pad');
+      const visible = pad.style.display === 'grid';
+      pad.style.display = visible ? 'none' : 'grid';
+      e.target.classList.toggle('active', !visible);
+    });
+
+    // Âncora de Referência (Salvar e Restaurar posição se o celular sair do lugar)
+    document.getElementById('btn-anchor').addEventListener('click', (e) => {
+      if (!state.anchored) {
+        anchorReference = { x: state.x, y: state.y, scale: state.scale, rotation: state.rotation };
+        state.anchored = true;
+        e.target.classList.add('active');
+        e.target.textContent = '⚓ Voltar Âncora';
+        showToast('Posição ancorada! Toque novamente para restaurar.');
+      } else {
+        state.x = anchorReference.x;
+        state.y = anchorReference.y;
+        state.scale = anchorReference.scale;
+        state.rotation = anchorReference.rotation;
+        updateTransform();
+        showToast('Desenho redirecionado para a âncora!');
+      }
+    });
+
+    // Minimizar Painel Inferior
+    function togglePanel() {
+      const panel = document.getElementById('bottom-panel');
+      const icon = document.getElementById('panel-toggle-icon');
+      panel.classList.toggle('minimized');
+      icon.textContent = panel.classList.contains('minimized') ? '▲ Mostrar' : '▼ Ocultar';
+    }
+
+    // Modal de Imagens
+    const modal = document.getElementById('image-modal');
+    document.getElementById('btn-open-modal').addEventListener('click', () => {
+      modal.style.display = 'flex';
+    });
+    function closeModal() {
+      modal.style.display = 'none';
+    }
+
+    document.getElementById('file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        imgEl.src = ev.target.result;
+        state.anchored = false;
+        document.getElementById('btn-anchor').classList.remove('active');
+        document.getElementById('btn-anchor').textContent = '⚓ Âncora';
+        closeModal();
+        showToast('Imagem da galeria carregada!');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function loadFromUrl() {
+      const url = document.getElementById('url-input').value.trim();
+      if (!url) return;
+      imgEl.src = url;
+      closeModal();
+      showToast('Imagem carregada do link!');
+    }
+
+    function loadSample(type) {
+      const svgs = {
+        star: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><polygon points="100,20 122,76 182,76 134,112 152,170 100,134 48,170 66,112 18,76 78,76" fill="none" stroke="#000" stroke-width="4"/></svg>`,
+        cat: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="110" r="60" fill="none" stroke="#000" stroke-width="4"/><polygon points="50,70 40,24 80,56" fill="none" stroke="#000" stroke-width="4"/><polygon points="150,70 160,24 120,56" fill="none" stroke="#000" stroke-width="4"/><circle cx="80" cy="100" r="6" fill="#000"/><circle cx="120" cy="100" r="6" fill="#000"/><path d="M90,124 Q100,136 110,124" fill="none" stroke="#000" stroke-width="4"/></svg>`,
+        rose: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path d="M100,40 C140,40 150,90 100,110 C50,90 60,40 100,40 Z" fill="none" stroke="#000" stroke-width="4"/><path d="M100,110 L100,180 M100,144 L70,124 M100,156 L130,136" fill="none" stroke="#000" stroke-width="4"/></svg>`
+      };
+      imgEl.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(svgs[type]);
+      closeModal();
+    }
+
+    // Carrega desenho inicial padrão
+    loadSample('cat');
+  </script>
+</body>
+</html>
