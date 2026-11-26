@@ -74,6 +74,11 @@
       padding: 20px;
     }
 
+    /* Canvas oculto para detectar movimento de traços no papel */
+    #motion-canvas {
+      display: none;
+    }
+
     /* Camada do Desenho */
     #overlay-layer {
       position: fixed;
@@ -458,6 +463,24 @@
       gap: 8px;
     }
 
+    .gallery-pick-btn {
+      background: #facc15;
+      color: #0f172a;
+      padding: 11px;
+      border-radius: 12px;
+      text-align: center;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 14px;
+      display: block;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .gallery-pick-btn.highlight-ready {
+      box-shadow: 0 0 0 3px #22c55e, 0 8px 20px rgba(34, 197, 94, 0.4);
+      transform: scale(1.02);
+    }
+
     .url-group {
       display: flex;
       gap: 6px;
@@ -538,6 +561,9 @@
     </div>
   </div>
 
+  <!-- Canvas oculto para monitorar movimento dos traços na folha -->
+  <canvas id="motion-canvas"></canvas>
+
   <!-- Camada do Desenho -->
   <div id="overlay-layer">
     <div id="drawing-wrapper">
@@ -548,7 +574,7 @@
   <!-- Canvas de Guia / Marcação na Tela -->
   <canvas id="guide-canvas"></canvas>
 
-  <!-- Áudio opcional de voz realista de IA (se você adicionar arquivos .mp3 na pasta do app) -->
+  <!-- Áudio opcional de voz realista de IA (se adicionar arquivos .mp3 na pasta do app) -->
   <audio id="ai-voice-player" preload="none"></audio>
 
   <!-- Barra Superior -->
@@ -600,9 +626,9 @@
     </div>
 
     <div class="controls-grid">
-      <button id="btn-cheer">
-        <span class="emoji">📣</span>
-        <span>Incentivar</span>
+      <button id="btn-auto-cheer" class="kid-active">
+        <span class="emoji">🤖</span>
+        <span id="auto-cheer-label">Fala Auto: ON</span>
       </button>
       <button id="btn-mark">
         <span class="emoji">✏️</span>
@@ -665,13 +691,13 @@
         </div>
       </div>
 
-      <label style="background:#facc15; color:#0f172a; padding:11px; border-radius:12px; text-align:center; font-weight:800; cursor:pointer; font-size:14px;">
+      <label id="gallery-pick-label" class="gallery-pick-btn">
         📱 Pegar da Galeria
         <input type="file" id="file-input" accept="image/*" style="display:none;" />
       </label>
 
       <div>
-        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Ou colar link da imagem escolhida:</div>
+        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Ou colar link direto da imagem:</div>
         <div class="url-group">
           <input type="url" id="url-input" placeholder="https://exemplo.com/desenho.png" />
           <button onclick="loadFromUrl()">Abrir</button>
@@ -732,21 +758,25 @@
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => {
         toast.style.opacity = '0';
-      }, 3000);
+      }, 3200);
     }
 
     // =========================================================================
-    // FALA AMIGÁVEL + INCENTIVO + RECONHECIMENTO DE VOZ DA CRIANÇA
+    // FALA AMIGÁVEL, INCENTIVO AUTOMÁTICO POR MOVIMENTO E BUSCA POR VOZ
     // =========================================================================
     const NAME_STORAGE_KEY = 'arthur_child_name_v1';
     const aiAudioPlayer = document.getElementById('ai-voice-player');
     let cachedSoftVoice = null;
+    let autoCheerEnabled = true;
+    let lastCheerTime = 0;
+    const CHEER_COOLDOWN_MS = 28000; // Intervalo mínimo de 28s entre incentivos automáticos
+    let awaitingExternalDrawingPick = false;
 
-    // Se você colocar arquivos de áudio realista de IA na pasta do app (ex.: saudacao.mp3, incentivo1.mp3, incentivo2.mp3),
-    // eles tocam automaticamente antes da fala complementar.
     const customAiAudioFiles = {
       greeting: './saudacao.mp3',
-      cheers: ['./incentivo1.mp3', './incentivo2.mp3']
+      askDrawing: './pedir_desenho.mp3',
+      readyToDraw: './pronto_desenhar.mp3',
+      cheers: ['./incentivo1.mp3', './incentivo2.mp3', './incentivo3.mp3']
     };
 
     function pickBestVoice() {
@@ -778,16 +808,26 @@
       } catch (e) {}
     }
 
-    function playCustomOrSpeak(audioPath, fallbackText) {
+    function playCustomOrSpeak(audioPath, fallbackText, onDone) {
       showToast(`💬 ${fallbackText}`);
+      let finished = false;
+      const finishOnce = () => {
+        if (finished) return;
+        finished = true;
+        if (typeof onDone === 'function') onDone();
+      };
+
       if (!audioPath) {
         speakTextFallback(fallbackText);
+        setTimeout(finishOnce, 1800);
         return;
       }
+
       aiAudioPlayer.src = audioPath;
+      aiAudioPlayer.onended = finishOnce;
       aiAudioPlayer.play().catch(() => {
-        // Se o arquivo .mp3 ainda não foi colocado no repositório, usa a fala do aparelho
         speakTextFallback(fallbackText);
+        setTimeout(finishOnce, 1800);
       });
     }
 
@@ -799,17 +839,69 @@
       playCustomOrSpeak(customAiAudioFiles.greeting, phrase);
     }
 
-    function speakEncouragement() {
+    function speakAutoEncouragement() {
       const name = (localStorage.getItem(NAME_STORAGE_KEY) || '').trim();
-      const encouragements = [
+      const phrases = [
         name ? `Muito bem, ${name}! Você está indo bem, vamos lá!` : 'Muito bem! Você está indo bem, vamos lá!',
-        name ? `Que traço legal, ${name}! Continua assim, tá ficando show!` : 'Que traço legal! Continua assim, tá ficando show!',
-        name ? `Mandou muito bem, ${name}! Vai devagar e capricha no desenho!` : 'Mandou muito bem! Vai devagar e capricha no desenho!'
+        name ? `E aí, ${name}, o que você está achando? Está muito legal!` : 'E aí, o que você está achando? Está muito legal!',
+        name ? `Que traço bacana, ${name}! Continua assim, tá ficando show!` : 'Que traço bacana! Continua assim, tá ficando show!',
+        name ? `Mandou super bem, ${name}! Vai seguindo o desenho no seu ritmo!` : 'Mandou super bem! Vai seguindo o desenho no seu ritmo!'
       ];
-      const idx = Math.floor(Math.random() * encouragements.length);
+      const idx = Math.floor(Math.random() * phrases.length);
       const mp3 = customAiAudioFiles.cheers[idx % customAiAudioFiles.cheers.length];
-      playCustomOrSpeak(mp3, encouragements[idx]);
+      lastCheerTime = Date.now();
+      playCustomOrSpeak(mp3, phrases[idx]);
     }
+
+    document.getElementById('btn-auto-cheer').addEventListener('click', (e) => {
+      autoCheerEnabled = !autoCheerEnabled;
+      e.currentTarget.classList.toggle('kid-active', autoCheerEnabled);
+      document.getElementById('auto-cheer-label').textContent = autoCheerEnabled ? 'Fala Auto: ON' : 'Fala Auto: OFF';
+      showToast(autoCheerEnabled ? 'Incentivo automático ligado!' : 'Incentivo automático pausado');
+      if (autoCheerEnabled) {
+        lastCheerTime = Date.now() - CHEER_COOLDOWN_MS + 3000;
+      }
+    });
+
+    // Detector de movimento na câmera (dispara incentivo automático quando a criança movimenta os traços no papel)
+    const motionCanvas = document.getElementById('motion-canvas');
+    const mCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
+    const MW = 64;
+    const MH = 48;
+    motionCanvas.width = MW;
+    motionCanvas.height = MH;
+    let prevMotionFrame = null;
+
+    setInterval(() => {
+      if (!autoCheerEnabled) return;
+      const now = Date.now();
+      if (now - lastCheerTime < CHEER_COOLDOWN_MS) return;
+
+      const videoEl = document.getElementById('camera-feed');
+      if (!videoEl.srcObject || videoEl.readyState < 2) return;
+
+      mCtx.drawImage(videoEl, 0, 0, MW, MH);
+      const data = mCtx.getImageData(0, 0, MW, MH).data;
+      const curr = new Uint8Array(MW * MH);
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        curr[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
+      }
+
+      if (prevMotionFrame) {
+        let changedPixels = 0;
+        for (let i = 0; i < curr.length; i++) {
+          if (Math.abs(curr[i] - prevMotionFrame[i]) > 26) {
+            changedPixels++;
+          }
+        }
+        // Movimento moderado (mão/caneta traçando na folha, não celular girando inteiro)
+        const ratio = changedPixels / curr.length;
+        if (ratio > 0.03 && ratio < 0.45) {
+          speakAutoEncouragement();
+        }
+      }
+      prevMotionFrame = curr;
+    }, 2200);
 
     function applyChildNameToUI(name) {
       const clean = (name || '').trim();
@@ -841,8 +933,6 @@
       }
     });
 
-    document.getElementById('btn-cheer').addEventListener('click', speakEncouragement);
-
     // Reconhecimento de voz para a criança falar o que quer desenhar
     function listenForDrawingIdea(onResult) {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -859,7 +949,6 @@
       const topMicBtn = document.getElementById('btn-mic-ask');
       micBtn.classList.add('listening');
       topMicBtn.classList.add('listening');
-      showToast('🎤 Pode falar o que você quer desenhar...');
 
       rec.onresult = (event) => {
         const spoken = event.results[0][0].transcript.trim();
@@ -886,7 +975,6 @@
     function buildWhiteBgQuery(topic) {
       const clean = (topic || '').trim();
       if (!clean) return 'desenho para colorir fundo branco';
-      // Evita duplicar palavras caso a criança já diga "desenho de..."
       const normalized = clean.replace(/^desenho\s+(de\s+|do\s+|da\s+)?/i, '').trim() || clean;
       return `desenho contorno fundo branco ${normalized}`;
     }
@@ -898,18 +986,40 @@
       const url = engine === 'bing'
         ? `https://www.bing.com/images/search?q=${encoded}&qft=+filterui:imagesize-medium+filterui:photo-clipart`
         : `https://www.google.com/search?tbm=isch&q=${encoded}`;
-      showToast(`Abrindo busca de fundo branco: "${query}"`);
+
+      awaitingExternalDrawingPick = true;
+      document.getElementById('gallery-pick-label').classList.add('highlight-ready');
+      showToast(`Buscando "${query}". Baixe a imagem e volte para o app!`);
       window.open(url, '_blank', 'noopener,noreferrer');
     }
 
     function startVoiceDrawingSearch() {
-      listenForDrawingIdea((spoken) => {
-        const input = document.getElementById('spoken-topic-input');
-        input.value = spoken;
-        showToast(`Você falou: "${spoken}"! Buscando desenhos de fundo branco...`);
-        openWhiteBgSearch('google');
-      });
+      playCustomOrSpeak(
+        customAiAudioFiles.askDrawing,
+        'Você pode falar o que você quer desenhar que a gente vai buscar para colocar aqui.',
+        () => {
+          listenForDrawingIdea((spoken) => {
+            const input = document.getElementById('spoken-topic-input');
+            input.value = spoken;
+            showToast(`Você falou: "${spoken}"! Buscando...`);
+            openWhiteBgSearch('google');
+          });
+        }
+      );
     }
+
+    // Quando a criança volta para o app após procurar/baixar a imagem na internet
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && awaitingExternalDrawingPick) {
+        awaitingExternalDrawingPick = false;
+        document.getElementById('image-modal').style.display = 'flex';
+        document.getElementById('gallery-pick-label').classList.add('highlight-ready');
+        playCustomOrSpeak(
+          customAiAudioFiles.readyToDraw,
+          'Pronto, já estamos prontos para começar a desenhar! Toque em Pegar da Galeria para colocar o desenho na tela.'
+        );
+      }
+    });
 
     document.getElementById('btn-mic-ask').addEventListener('click', () => {
       document.getElementById('image-modal').style.display = 'flex';
@@ -1108,9 +1218,22 @@
     const modal = document.getElementById('image-modal');
     document.getElementById('btn-open-modal').addEventListener('click', () => {
       modal.style.display = 'flex';
+      playCustomOrSpeak(
+        customAiAudioFiles.askDrawing,
+        'Você pode falar o que você quer desenhar que a gente vai buscar para colocar aqui.'
+      );
     });
+
     function closeModal() {
       modal.style.display = 'none';
+      document.getElementById('gallery-pick-label').classList.remove('highlight-ready');
+    }
+
+    function announceReadyToDraw() {
+      playCustomOrSpeak(
+        customAiAudioFiles.readyToDraw,
+        'Pronto, já estamos prontos para começar a desenhar!'
+      );
     }
 
     document.getElementById('file-input').addEventListener('change', (e) => {
@@ -1121,7 +1244,7 @@
         imgEl.src = ev.target.result;
         window._hasSavedSpot = false;
         closeModal();
-        showToast('Desenho carregado!');
+        announceReadyToDraw();
       };
       reader.readAsDataURL(file);
     });
@@ -1132,6 +1255,7 @@
       imgEl.src = url;
       window._hasSavedSpot = false;
       closeModal();
+      announceReadyToDraw();
     }
 
     function loadSample(type) {
