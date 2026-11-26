@@ -14,11 +14,11 @@
   <style>
     :root {
       --bg-dark: #0f172a;
-      --panel-bg: rgba(15, 23, 42, 0.88);
+      --panel-bg: rgba(15, 23, 42, 0.9);
       --accent: #38bdf8;
-      --accent-hover: #0284c7;
       --danger: #ef4444;
       --success: #22c55e;
+      --warning: #f59e0b;
       --text: #f8fafc;
     }
 
@@ -75,6 +75,11 @@
       padding: 20px;
     }
 
+    /* Canvas oculto para visão computacional */
+    #tracker-canvas {
+      display: none;
+    }
+
     /* Camada do Desenho */
     #overlay-layer {
       position: fixed;
@@ -110,6 +115,39 @@
       mix-blend-mode: multiply;
     }
 
+    /* Indicador Visual de Rastreamento na Folha */
+    #tracking-hud {
+      display: none;
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      background: rgba(5, 46, 22, 0.88);
+      border: 1px solid var(--success);
+      color: #86efac;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--success);
+      border-radius: 50%;
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.75); }
+    }
+
     /* Barra Superior */
     #top-bar {
       position: fixed;
@@ -143,7 +181,7 @@
 
     .top-actions {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
     }
 
@@ -152,14 +190,14 @@
       color: var(--text);
       border: 1px solid rgba(255,255,255,0.18);
       border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 13px;
+      padding: 8px 10px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
     }
@@ -172,6 +210,12 @@
       background: var(--accent);
       color: #0f172a;
       border-color: var(--accent);
+    }
+
+    button.tracking-active {
+      background: var(--success);
+      color: #052e16;
+      border-color: var(--success);
     }
 
     button.locked-btn {
@@ -232,27 +276,27 @@
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-top: 1px solid rgba(255,255,255,0.12);
-      padding: 12px 16px 20px;
+      padding: 12px 14px 18px;
       border-radius: 18px 18px 0 0;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       transition: transform 0.25s ease;
     }
 
     #bottom-panel.minimized {
-      transform: translateY(calc(100% - 44px));
+      transform: translateY(calc(100% - 42px));
     }
 
     .slider-row {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 13px;
+      font-size: 12px;
     }
 
     .slider-row label {
-      min-width: 75px;
+      min-width: 68px;
       font-weight: 600;
     }
 
@@ -265,14 +309,14 @@
     .controls-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      gap: 6px;
     }
 
     .controls-grid button {
       flex-direction: column;
-      padding: 8px 4px;
+      padding: 7px 3px;
       font-size: 11px;
-      gap: 4px;
+      gap: 3px;
     }
 
     /* Micro-ajuste de Âncora */
@@ -302,7 +346,7 @@
       position: fixed;
       inset: 0;
       z-index: 30;
-      background: rgba(0,0,0,0.8);
+      background: rgba(0,0,0,0.82);
       align-items: center;
       justify-content: center;
       padding: 16px;
@@ -369,23 +413,24 @@
       height: 100%;
     }
 
-    /* Modal Customizado de Mensagem */
+    /* Toast de Notificação */
     #toast-msg {
       position: fixed;
-      top: 68px;
+      top: 95px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 40;
-      background: rgba(15, 23, 42, 0.95);
+      background: rgba(15, 23, 42, 0.96);
       color: #fff;
       border: 1px solid var(--accent);
       padding: 8px 16px;
       border-radius: 20px;
-      font-size: 13px;
+      font-size: 12px;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
-      white-space: nowrap;
+      text-align: center;
+      max-width: 88vw;
     }
   </style>
 </head>
@@ -397,16 +442,26 @@
     <div id="virtual-paper">
       <div>
         <strong>Modo Papel Virtual Ativo</strong><br><br>
-        Abra no celular (HTTPS) para ativar a câmera traseira e projetar sobre o papel real.
+        Abra no celular (HTTPS) para ativar a câmera traseira e o rastreamento automático na folha.
       </div>
     </div>
   </div>
+
+  <!-- Canvas invisível para rastreamento óptico -->
+  <canvas id="tracker-canvas"></canvas>
 
   <!-- Camada do Desenho Sobreposto -->
   <div id="overlay-layer">
     <div id="drawing-wrapper">
       <img id="drawing-img" alt="Desenho para contornar" />
     </div>
+  </div>
+
+  <!-- HUD de Rastreamento Ativo -->
+  <div id="tracking-hud">
+    <span class="pulse-dot"></span>
+    <span id="tracking-status-text">Rastreando folha (0°)</span>
+    <button onclick="recalibrateTracker()" style="padding:2px 8px; font-size:10px; background:#22c55e; color:#052e16; border:none; border-radius:6px;">🔄 Recalibrar</button>
   </div>
 
   <!-- Barra Superior -->
@@ -418,7 +473,7 @@
     <div class="top-actions">
       <button id="btn-open-modal">🖼️ Imagem</button>
       <button id="btn-lock">🔓 Livre</button>
-      <button id="btn-flash">🔦 Flash</button>
+      <button id="btn-flash">🔦</button>
     </div>
   </div>
 
@@ -437,7 +492,7 @@
     </div>
   </div>
 
-  <!-- Pad de Micro-ajuste (Realinhamento rápido) -->
+  <!-- Pad de Micro-ajuste -->
   <div id="nudge-pad">
     <div></div>
     <button onclick="nudge(0, -4)">⬆️</button>
@@ -470,10 +525,10 @@
     </div>
 
     <div class="controls-grid">
+      <button id="btn-track">👁️ Rastrear Folha</button>
       <button id="btn-blend">✨ Tirar Fundo</button>
       <button id="btn-flip">🪞 Espelhar</button>
       <button id="btn-nudge">🎯 Ajustar</button>
-      <button id="btn-anchor">⚓ Âncora</button>
     </div>
   </div>
 
@@ -555,7 +610,6 @@
       installBanner.style.display = 'none';
     });
 
-    // Toast Helper
     function showToast(text) {
       const toast = document.getElementById('toast-msg');
       toast.textContent = text;
@@ -563,7 +617,7 @@
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => {
         toast.style.opacity = '0';
-      }, 2600);
+      }, 3000);
     }
 
     // Inicialização da Câmera Traseira
@@ -577,8 +631,8 @@
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 }
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
           },
           audio: false
         });
@@ -618,17 +672,22 @@
       scale: 1,
       rotation: 0,
       flipped: false,
-      locked: false,
-      anchored: false
+      locked: false
     };
 
-    let anchorReference = { x: 0, y: 0, scale: 1, rotation: 0 };
+    // Offset calculado pelo rastreamento óptico
+    let trackOffset = { dx: 0, dy: 0, dAngle: 0, dScale: 1 };
 
     function updateTransform() {
       const flipScale = state.flipped ? -1 : 1;
-      wrapper.style.transform = `translate(${state.x}px, ${state.y}px) rotate(${state.rotation}deg) scale(${state.scale * flipScale}, ${state.scale})`;
+      const totalX = state.x + trackOffset.dx;
+      const totalY = state.y + trackOffset.dy;
+      const totalRot = state.rotation + trackOffset.dAngle;
+      const totalScale = state.scale * trackOffset.dScale;
+
+      wrapper.style.transform = `translate(${totalX}px, ${totalY}px) rotate(${totalRot}deg) scale(${totalScale * flipScale}, ${totalScale})`;
       document.getElementById('scale-slider').value = state.scale;
-      document.getElementById('scale-val').textContent = Math.round(state.scale * 100) + '%';
+      document.getElementById('scale-val').textContent = Math.round(totalScale * 100) + '%';
     }
 
     function resetTransform() {
@@ -636,6 +695,7 @@
       state.y = 0;
       state.scale = 1;
       state.rotation = 0;
+      trackOffset = { dx: 0, dy: 0, dAngle: 0, dScale: 1 };
       updateTransform();
       showToast('Posição centralizada');
     }
@@ -646,7 +706,191 @@
       updateTransform();
     }
 
-    // Gestos de Arrastar e Pinça (1 e 2 dedos)
+    // =========================================================================
+    // MOTOR DE RASTREAMENTO ÓPTICO (ACOMPANHA A FOLHA, CANETA E ROTAÇÃO 360°)
+    // =========================================================================
+    const trackerCanvas = document.getElementById('tracker-canvas');
+    const tCtx = trackerCanvas.getContext('2d', { willReadFrequently: true });
+    const PROC_W = 160; // Resolução otimizada para rodar a 30fps sem esquentar o celular
+    const PROC_H = 120;
+    trackerCanvas.width = PROC_W;
+    trackerCanvas.height = PROC_H;
+
+    let isTracking = false;
+    let refFrame = null;
+    let refFeatures = null;
+    let trackLoopId = null;
+
+    // Extrai assinatura espacial (centro de massa + eixo principal/ângulo + dispersão) dos traços escuros/caneta na folha
+    function extractPaperSignature(grayData, w, h) {
+      // Calcula brilho médio para adaptar a qualquer iluminação
+      let sumLum = 0;
+      for (let i = 0; i < grayData.length; i++) sumLum += grayData[i];
+      const meanLum = sumLum / grayData.length;
+      const threshold = meanLum * 0.72; // Detecta traços de caneta/lápis e objeto de referência sobre a folha clara
+
+      let m00 = 0, m10 = 0, m01 = 0;
+      // Analisa a região central da folha (ignora bordas extremas onde a mão entra/sai)
+      const marginX = Math.floor(w * 0.12);
+      const marginY = Math.floor(h * 0.12);
+
+      for (let y = marginY; y < h - marginY; y++) {
+        for (let x = marginX; x < w - marginX; x++) {
+          const val = grayData[y * w + x];
+          if (val < threshold) {
+            const weight = (threshold - val);
+            m00 += weight;
+            m10 += x * weight;
+            m01 += y * weight;
+          }
+        }
+      }
+
+      if (m00 < 500) return null; // Pouco contraste na folha
+
+      const cx = m10 / m00;
+      const cy = m01 / m00;
+
+      // Momentos centrais de segunda ordem para calcular rotação (0 a 360°) e escala
+      let mu20 = 0, mu02 = 0, mu11 = 0;
+      for (let y = marginY; y < h - marginY; y++) {
+        for (let x = marginX; x < w - marginX; x++) {
+          const val = grayData[y * w + x];
+          if (val < threshold) {
+            const weight = (threshold - val);
+            const dx = x - cx;
+            const dy = y - cy;
+            mu20 += dx * dx * weight;
+            mu02 += dy * dy * weight;
+            mu11 += dx * dy * weight;
+          }
+        }
+      }
+
+      mu20 /= m00;
+      mu02 /= m00;
+      mu11 /= m00;
+
+      // Ângulo principal da distribuição dos traços/caneta na folha
+      const angleRad = 0.5 * Math.atan2(2 * mu11, mu20 - mu02);
+      const spread = Math.sqrt(mu20 + mu02); // Dispersão para detectar aproximação/afastamento
+
+      return { cx, cy, angleRad, spread, mass: m00 };
+    }
+
+    function getGrayscaleFrame() {
+      tCtx.drawImage(video, 0, 0, PROC_W, PROC_H);
+      const imgData = tCtx.getImageData(0, 0, PROC_W, PROC_H).data;
+      const gray = new Uint8Array(PROC_W * PROC_H);
+      for (let i = 0, j = 0; i < imgData.length; i += 4, j++) {
+        gray[j] = (imgData[i] * 0.299 + imgData[i + 1] * 0.587 + imgData[i + 2] * 0.114);
+      }
+      return gray;
+    }
+
+    let lastAngle = 0;
+    let cumulativeAngle = 0;
+
+    function captureReference() {
+      if (!videoTrack) {
+        showToast('Abra no celular com câmera ativa para rastrear a folha.');
+        return false;
+      }
+      const gray = getGrayscaleFrame();
+      const sig = extractPaperSignature(gray, PROC_W, PROC_H);
+      if (!sig) {
+        showToast('Faça alguns traços ou coloque a caneta na folha antes de ativar!');
+        return false;
+      }
+      // Incorpora qualquer deslocamento anterior ao estado base
+      state.x += trackOffset.dx;
+      state.y += trackOffset.dy;
+      state.rotation += trackOffset.dAngle;
+      state.scale *= trackOffset.dScale;
+      trackOffset = { dx: 0, dy: 0, dAngle: 0, dScale: 1 };
+
+      refFeatures = sig;
+      lastAngle = sig.angleRad;
+      cumulativeAngle = 0;
+      return true;
+    }
+
+    function trackingStep() {
+      if (!isTracking) return;
+
+      const gray = getGrayscaleFrame();
+      const curr = extractPaperSignature(gray, PROC_W, PROC_H);
+
+      if (curr && refFeatures) {
+        // Converte deslocamento do sensor (160x120) para pixels da tela do celular
+        const scaleX = window.innerWidth / PROC_W;
+        const scaleY = window.innerHeight / PROC_H;
+
+        const targetDx = (curr.cx - refFeatures.cx) * scaleX;
+        const targetDy = (curr.cy - refFeatures.cy) * scaleY;
+
+        // Desembrulha ângulo contínuo para suportar rotação completa de 360° sem pulos
+        let deltaAngle = curr.angleRad - lastAngle;
+        if (deltaAngle > Math.PI / 2) deltaAngle -= Math.PI;
+        if (deltaAngle < -Math.PI / 2) deltaAngle += Math.PI;
+        cumulativeAngle += deltaAngle;
+        lastAngle = curr.angleRad;
+
+        const targetDeg = cumulativeAngle * (180 / Math.PI);
+
+        // Razão de escala (se aproximar ou afastar o celular da folha)
+        let targetScale = curr.spread / refFeatures.spread;
+        targetScale = Math.max(0.6, Math.min(1.6, targetScale));
+
+        // Suavização exponencial (filtro passa-baixa) para eliminar tremores da mão
+        const smooth = 0.25;
+        trackOffset.dx += (targetDx - trackOffset.dx) * smooth;
+        trackOffset.dy += (targetDy - trackOffset.dy) * smooth;
+        trackOffset.dAngle += (targetDeg - trackOffset.dAngle) * smooth;
+        trackOffset.dScale += (targetScale - trackOffset.dScale) * 0.15;
+
+        updateTransform();
+        document.getElementById('tracking-status-text').textContent =
+          `Rastreando folha (${Math.round(trackOffset.dAngle)}°)`;
+      }
+
+      trackLoopId = requestAnimationFrame(trackingStep);
+    }
+
+    function recalibrateTracker() {
+      if (captureReference()) {
+        showToast('Nova referência da folha capturada!');
+      }
+    }
+
+    document.getElementById('btn-track').addEventListener('click', (e) => {
+      if (!isTracking) {
+        if (!captureReference()) return;
+        isTracking = true;
+        e.currentTarget.classList.add('tracking-active');
+        e.currentTarget.innerHTML = '🟢 Rastreando';
+        document.getElementById('tracking-hud').style.display = 'flex';
+        showToast('Rastreamento ativado! O desenho seguirá os traços na folha.');
+        trackingStep();
+      } else {
+        isTracking = false;
+        cancelAnimationFrame(trackLoopId);
+        // Consolida posição atual
+        state.x += trackOffset.dx;
+        state.y += trackOffset.dy;
+        state.rotation += trackOffset.dAngle;
+        state.scale *= trackOffset.dScale;
+        trackOffset = { dx: 0, dy: 0, dAngle: 0, dScale: 1 };
+        e.currentTarget.classList.remove('tracking-active');
+        e.currentTarget.innerHTML = '👁️ Rastrear Folha';
+        document.getElementById('tracking-hud').style.display = 'none';
+        showToast('Rastreamento pausado');
+      }
+    });
+
+    // =========================================================================
+    // GESTOS DE ARRASTAR E PINÇA (1 E 2 DEDOS)
+    // =========================================================================
     let isDragging = false;
     let startX = 0, startY = 0;
     let initialDist = 0, initialScale = 1;
@@ -671,7 +915,6 @@
       isDragging = false;
     });
 
-    // Suporte multi-toque para Zoom e Rotação com dois dedos
     const overlay = document.getElementById('overlay-layer');
     overlay.addEventListener('touchstart', (e) => {
       if (state.locked || e.touches.length !== 2) return;
@@ -736,25 +979,6 @@
       e.target.classList.toggle('active', !visible);
     });
 
-    // Âncora de Referência (Salvar e Restaurar posição se o celular sair do lugar)
-    document.getElementById('btn-anchor').addEventListener('click', (e) => {
-      if (!state.anchored) {
-        anchorReference = { x: state.x, y: state.y, scale: state.scale, rotation: state.rotation };
-        state.anchored = true;
-        e.target.classList.add('active');
-        e.target.textContent = '⚓ Voltar Âncora';
-        showToast('Posição ancorada! Toque novamente para restaurar.');
-      } else {
-        state.x = anchorReference.x;
-        state.y = anchorReference.y;
-        state.scale = anchorReference.scale;
-        state.rotation = anchorReference.rotation;
-        updateTransform();
-        showToast('Desenho redirecionado para a âncora!');
-      }
-    });
-
-    // Minimizar Painel Inferior
     function togglePanel() {
       const panel = document.getElementById('bottom-panel');
       const icon = document.getElementById('panel-toggle-icon');
@@ -777,9 +1001,6 @@
       const reader = new FileReader();
       reader.onload = (ev) => {
         imgEl.src = ev.target.result;
-        state.anchored = false;
-        document.getElementById('btn-anchor').classList.remove('active');
-        document.getElementById('btn-anchor').textContent = '⚓ Âncora';
         closeModal();
         showToast('Imagem da galeria carregada!');
       };
@@ -804,7 +1025,6 @@
       closeModal();
     }
 
-    // Carrega desenho inicial padrão
     loadSample('cat');
   </script>
 </body>
